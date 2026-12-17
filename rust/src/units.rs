@@ -24,25 +24,9 @@ pub enum FieldUnit {
 pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     (
         "ACBus",
-        "angle",
-        FieldUnit::Fixed(Unit {
-            unit: "rad",
-            quantity: "Angle",
-        }),
-    ),
-    (
-        "ACBus",
         "base_voltage",
         FieldUnit::Fixed(Unit {
             unit: "kV",
-            quantity: "Voltage",
-        }),
-    ),
-    (
-        "ACBus",
-        "magnitude",
-        FieldUnit::Fixed(Unit {
-            unit: "pu",
             quantity: "Voltage",
         }),
     ),
@@ -589,7 +573,15 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "AreaInterchange",
-        "active_power_flow",
+        "base_power",
+        FieldUnit::Fixed(Unit {
+            unit: "MVA",
+            quantity: "ApparentPower",
+        }),
+    ),
+    (
+        "AreaInterchange",
+        "flow_limits",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -612,15 +604,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "AreaInterchange",
-        "base_power",
-        FieldUnit::Fixed(Unit {
-            unit: "MVA",
-            quantity: "ApparentPower",
-        }),
-    ),
-    (
-        "AreaInterchange",
-        "flow_limits",
+        "scheduled_transfer",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -803,17 +787,17 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "DCBus",
-        "magnitude",
+        "voltage_limits",
         FieldUnit::Fixed(Unit {
-            unit: "pu",
+            unit: "kV",
             quantity: "Voltage",
         }),
     ),
     (
         "DCBus",
-        "voltage_limits",
+        "voltage_setpoint",
         FieldUnit::Fixed(Unit {
-            unit: "pu",
+            unit: "kV",
             quantity: "Voltage",
         }),
     ),
@@ -1051,29 +1035,6 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "DiscreteControlledACBranch",
-        "active_power_flow",
-        FieldUnit::Discriminated {
-            discriminator: "power_units",
-            units: &[
-                (
-                    "NATURAL_UNITS",
-                    Unit {
-                        unit: "MW",
-                        quantity: "ActivePower",
-                    },
-                ),
-                (
-                    "COMPONENT_BASE",
-                    Unit {
-                        unit: "pu",
-                        quantity: "ActivePower",
-                    },
-                ),
-            ],
-        },
-    ),
-    (
-        "DiscreteControlledACBranch",
         "base_power",
         FieldUnit::Fixed(Unit {
             unit: "MVA",
@@ -1182,33 +1143,18 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "DiscreteControlledACBranch",
-        "reactive_power_flow",
-        FieldUnit::Discriminated {
-            discriminator: "power_units",
-            units: &[
-                (
-                    "NATURAL_UNITS",
-                    Unit {
-                        unit: "MVAr",
-                        quantity: "ReactivePower",
-                    },
-                ),
-                (
-                    "COMPONENT_BASE",
-                    Unit {
-                        unit: "pu",
-                        quantity: "ReactivePower",
-                    },
-                ),
-            ],
-        },
-    ),
-    (
-        "DiscreteControlledACBranch",
         "x",
         FieldUnit::Fixed(Unit {
             unit: "pu",
             quantity: "Reactance",
+        }),
+    ),
+    (
+        "DuctFiring",
+        "active_power_limits",
+        FieldUnit::Fixed(Unit {
+            unit: "MW",
+            quantity: "ActivePower",
         }),
     ),
     (
@@ -1906,7 +1852,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "EnergyReservoirStorage",
-        "active_power",
+        "active_power_setpoint",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -2053,7 +1999,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "EnergyReservoirStorage",
-        "reactive_power",
+        "reactive_power_limits",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -2076,7 +2022,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "EnergyReservoirStorage",
-        "reactive_power_limits",
+        "reactive_power_setpoint",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -2320,14 +2266,6 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
                 ),
             ],
         },
-    ),
-    (
-        "FACTSControlDevice",
-        "reactive_power_required",
-        FieldUnit::Fixed(Unit {
-            unit: "1",
-            quantity: "Fraction",
-        }),
     ),
     (
         "FiveMassShaft",
@@ -2610,29 +2548,6 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "GenericArcImpedance",
-        "active_power_flow",
-        FieldUnit::Discriminated {
-            discriminator: "power_units",
-            units: &[
-                (
-                    "NATURAL_UNITS",
-                    Unit {
-                        unit: "MW",
-                        quantity: "ActivePower",
-                    },
-                ),
-                (
-                    "COMPONENT_BASE",
-                    Unit {
-                        unit: "pu",
-                        quantity: "ActivePower",
-                    },
-                ),
-            ],
-        },
-    ),
-    (
-        "GenericArcImpedance",
         "base_power",
         FieldUnit::Fixed(Unit {
             unit: "MVA",
@@ -2669,29 +2584,6 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
             unit: "pu",
             quantity: "Resistance",
         }),
-    ),
-    (
-        "GenericArcImpedance",
-        "reactive_power_flow",
-        FieldUnit::Discriminated {
-            discriminator: "power_units",
-            units: &[
-                (
-                    "NATURAL_UNITS",
-                    Unit {
-                        unit: "MVAr",
-                        quantity: "ReactivePower",
-                    },
-                ),
-                (
-                    "COMPONENT_BASE",
-                    Unit {
-                        unit: "pu",
-                        quantity: "ReactivePower",
-                    },
-                ),
-            ],
-        },
     ),
     (
         "GenericArcImpedance",
@@ -2798,185 +2690,63 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
         }),
     ),
     (
-        "HybridSystem",
-        "active_power",
-        FieldUnit::Discriminated {
-            discriminator: "power_units",
-            units: &[
-                (
-                    "NATURAL_UNITS",
-                    Unit {
-                        unit: "MW",
-                        quantity: "ActivePower",
-                    },
-                ),
-                (
-                    "COMPONENT_BASE",
-                    Unit {
-                        unit: "pu",
-                        quantity: "ActivePower",
-                    },
-                ),
-            ],
-        },
+        "HybridPowerPlant",
+        "input_active_power_limits",
+        FieldUnit::Fixed(Unit {
+            unit: "MW",
+            quantity: "ActivePower",
+        }),
     ),
     (
-        "HybridSystem",
-        "base_power",
+        "HybridPowerPlant",
+        "interconnection_rating",
         FieldUnit::Fixed(Unit {
             unit: "MVA",
             quantity: "ApparentPower",
         }),
     ),
     (
-        "HybridSystem",
-        "input_active_power_limits",
-        FieldUnit::Discriminated {
-            discriminator: "power_units",
-            units: &[
-                (
-                    "NATURAL_UNITS",
-                    Unit {
-                        unit: "MW",
-                        quantity: "ActivePower",
-                    },
-                ),
-                (
-                    "COMPONENT_BASE",
-                    Unit {
-                        unit: "pu",
-                        quantity: "ActivePower",
-                    },
-                ),
-            ],
-        },
-    ),
-    (
-        "HybridSystem",
-        "interconnection_impedance",
+        "HybridPowerPlant",
+        "output_active_power_limits",
         FieldUnit::Fixed(Unit {
-            unit: "pu",
-            quantity: "Reactance",
+            unit: "MW",
+            quantity: "ActivePower",
         }),
     ),
     (
-        "HybridSystem",
-        "interconnection_rating",
-        FieldUnit::Discriminated {
-            discriminator: "power_units",
-            units: &[
-                (
-                    "NATURAL_UNITS",
-                    Unit {
-                        unit: "MVA",
-                        quantity: "ApparentPower",
-                    },
-                ),
-                (
-                    "COMPONENT_BASE",
-                    Unit {
-                        unit: "pu",
-                        quantity: "ApparentPower",
-                    },
-                ),
-            ],
-        },
-    ),
-    (
-        "HybridSystem",
-        "output_active_power_limits",
-        FieldUnit::Discriminated {
-            discriminator: "power_units",
-            units: &[
-                (
-                    "NATURAL_UNITS",
-                    Unit {
-                        unit: "MW",
-                        quantity: "ActivePower",
-                    },
-                ),
-                (
-                    "COMPONENT_BASE",
-                    Unit {
-                        unit: "pu",
-                        quantity: "ActivePower",
-                    },
-                ),
-            ],
-        },
-    ),
-    (
-        "HybridSystem",
-        "reactive_power",
-        FieldUnit::Discriminated {
-            discriminator: "power_units",
-            units: &[
-                (
-                    "NATURAL_UNITS",
-                    Unit {
-                        unit: "MVAr",
-                        quantity: "ReactivePower",
-                    },
-                ),
-                (
-                    "COMPONENT_BASE",
-                    Unit {
-                        unit: "pu",
-                        quantity: "ReactivePower",
-                    },
-                ),
-            ],
-        },
-    ),
-    (
-        "HybridSystem",
+        "HybridPowerPlant",
         "reactive_power_limits",
-        FieldUnit::Discriminated {
-            discriminator: "power_units",
-            units: &[
-                (
-                    "NATURAL_UNITS",
-                    Unit {
-                        unit: "MVAr",
-                        quantity: "ReactivePower",
-                    },
-                ),
-                (
-                    "COMPONENT_BASE",
-                    Unit {
-                        unit: "pu",
-                        quantity: "ReactivePower",
-                    },
-                ),
-            ],
-        },
-    ),
-    (
-        "HydroDispatch",
-        "active_power",
-        FieldUnit::Discriminated {
-            discriminator: "power_units",
-            units: &[
-                (
-                    "NATURAL_UNITS",
-                    Unit {
-                        unit: "MW",
-                        quantity: "ActivePower",
-                    },
-                ),
-                (
-                    "COMPONENT_BASE",
-                    Unit {
-                        unit: "pu",
-                        quantity: "ActivePower",
-                    },
-                ),
-            ],
-        },
+        FieldUnit::Fixed(Unit {
+            unit: "MVAr",
+            quantity: "ReactivePower",
+        }),
     ),
     (
         "HydroDispatch",
         "active_power_limits",
+        FieldUnit::Discriminated {
+            discriminator: "power_units",
+            units: &[
+                (
+                    "NATURAL_UNITS",
+                    Unit {
+                        unit: "MW",
+                        quantity: "ActivePower",
+                    },
+                ),
+                (
+                    "COMPONENT_BASE",
+                    Unit {
+                        unit: "pu",
+                        quantity: "ActivePower",
+                    },
+                ),
+            ],
+        },
+    ),
+    (
+        "HydroDispatch",
+        "active_power_setpoint",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -3053,7 +2823,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "HydroDispatch",
-        "reactive_power",
+        "reactive_power_limits",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -3076,7 +2846,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "HydroDispatch",
-        "reactive_power_limits",
+        "reactive_power_setpoint",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -3112,29 +2882,6 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
             unit: "min",
             quantity: "OperationalDuration",
         }),
-    ),
-    (
-        "HydroPumpTurbine",
-        "active_power",
-        FieldUnit::Discriminated {
-            discriminator: "power_units",
-            units: &[
-                (
-                    "NATURAL_UNITS",
-                    Unit {
-                        unit: "MW",
-                        quantity: "ActivePower",
-                    },
-                ),
-                (
-                    "COMPONENT_BASE",
-                    Unit {
-                        unit: "pu",
-                        quantity: "ActivePower",
-                    },
-                ),
-            ],
-        },
     ),
     (
         "HydroPumpTurbine",
@@ -3184,7 +2931,30 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "HydroPumpTurbine",
-        "active_power_pump",
+        "active_power_pump_setpoint",
+        FieldUnit::Discriminated {
+            discriminator: "power_units",
+            units: &[
+                (
+                    "NATURAL_UNITS",
+                    Unit {
+                        unit: "MW",
+                        quantity: "ActivePower",
+                    },
+                ),
+                (
+                    "COMPONENT_BASE",
+                    Unit {
+                        unit: "pu",
+                        quantity: "ActivePower",
+                    },
+                ),
+            ],
+        },
+    ),
+    (
+        "HydroPumpTurbine",
+        "active_power_setpoint",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -3301,7 +3071,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "HydroPumpTurbine",
-        "reactive_power",
+        "reactive_power_limits",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -3324,7 +3094,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "HydroPumpTurbine",
-        "reactive_power_limits",
+        "reactive_power_setpoint",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -3408,8 +3178,8 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
                 (
                     "HEAD",
                     Unit {
-                        unit: "m/s",
-                        quantity: "HeadRate",
+                        unit: "m3/s",
+                        quantity: "VolumeFlowRate",
                     },
                 ),
                 (
@@ -3527,8 +3297,8 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
                 (
                     "HEAD",
                     Unit {
-                        unit: "m/s",
-                        quantity: "HeadRate",
+                        unit: "m3/s",
+                        quantity: "VolumeFlowRate",
                     },
                 ),
                 (
@@ -3564,8 +3334,8 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
                 (
                     "HEAD",
                     Unit {
-                        unit: "m/s",
-                        quantity: "HeadRate",
+                        unit: "m3/s",
+                        quantity: "VolumeFlowRate",
                     },
                 ),
                 (
@@ -3617,7 +3387,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "HydroTurbine",
-        "active_power",
+        "active_power_limits",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -3640,7 +3410,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "HydroTurbine",
-        "active_power_limits",
+        "active_power_setpoint",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -3749,7 +3519,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "HydroTurbine",
-        "reactive_power",
+        "reactive_power_limits",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -3772,7 +3542,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "HydroTurbine",
-        "reactive_power_limits",
+        "reactive_power_setpoint",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -4019,29 +3789,6 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "InterconnectingConverter",
-        "active_power",
-        FieldUnit::Discriminated {
-            discriminator: "power_units",
-            units: &[
-                (
-                    "NATURAL_UNITS",
-                    Unit {
-                        unit: "MW",
-                        quantity: "ActivePower",
-                    },
-                ),
-                (
-                    "COMPONENT_BASE",
-                    Unit {
-                        unit: "pu",
-                        quantity: "ActivePower",
-                    },
-                ),
-            ],
-        },
-    ),
-    (
-        "InterconnectingConverter",
         "active_power_limits",
         FieldUnit::Discriminated {
             discriminator: "power_units",
@@ -4073,14 +3820,6 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "InterconnectingConverter",
-        "dc_current",
-        FieldUnit::Fixed(Unit {
-            unit: "kA",
-            quantity: "CurrentFlow",
-        }),
-    ),
-    (
-        "InterconnectingConverter",
         "dc_power_setpoint",
         FieldUnit::Discriminated {
             discriminator: "power_units",
@@ -4108,14 +3847,6 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
         FieldUnit::Fixed(Unit {
             unit: "kV/MW",
             quantity: "VoltagePerPower",
-        }),
-    ),
-    (
-        "InterconnectingConverter",
-        "dc_voltage_setpoint",
-        FieldUnit::Fixed(Unit {
-            unit: "kV",
-            quantity: "Voltage",
         }),
     ),
     (
@@ -4184,6 +3915,29 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     (
         "InterconnectingConverter",
         "reactive_power_limits",
+        FieldUnit::Discriminated {
+            discriminator: "power_units",
+            units: &[
+                (
+                    "NATURAL_UNITS",
+                    Unit {
+                        unit: "MVAr",
+                        quantity: "ReactivePower",
+                    },
+                ),
+                (
+                    "COMPONENT_BASE",
+                    Unit {
+                        unit: "pu",
+                        quantity: "ReactivePower",
+                    },
+                ),
+            ],
+        },
+    ),
+    (
+        "InterconnectingConverter",
+        "reactive_power_setpoint",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -4670,29 +4424,6 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "Line",
-        "active_power_flow",
-        FieldUnit::Discriminated {
-            discriminator: "power_units",
-            units: &[
-                (
-                    "NATURAL_UNITS",
-                    Unit {
-                        unit: "MW",
-                        quantity: "ActivePower",
-                    },
-                ),
-                (
-                    "COMPONENT_BASE",
-                    Unit {
-                        unit: "pu",
-                        quantity: "ActivePower",
-                    },
-                ),
-            ],
-        },
-    ),
-    (
-        "Line",
         "angle_limits",
         FieldUnit::Fixed(Unit {
             unit: "rad",
@@ -4870,29 +4601,6 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "Line",
-        "reactive_power_flow",
-        FieldUnit::Discriminated {
-            discriminator: "power_units",
-            units: &[
-                (
-                    "NATURAL_UNITS",
-                    Unit {
-                        unit: "MVAr",
-                        quantity: "ReactivePower",
-                    },
-                ),
-                (
-                    "COMPONENT_BASE",
-                    Unit {
-                        unit: "pu",
-                        quantity: "ReactivePower",
-                    },
-                ),
-            ],
-        },
-    ),
-    (
-        "Line",
         "x",
         FieldUnit::Discriminated {
             discriminator: "parameter_units",
@@ -4967,6 +4675,207 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
                 ),
             ],
         },
+    ),
+    (
+        "LogicalGenerationUnit",
+        "active_power_limits",
+        FieldUnit::Discriminated {
+            discriminator: "power_units",
+            units: &[
+                (
+                    "NATURAL_UNITS",
+                    Unit {
+                        unit: "MW",
+                        quantity: "ActivePower",
+                    },
+                ),
+                (
+                    "COMPONENT_BASE",
+                    Unit {
+                        unit: "pu",
+                        quantity: "ActivePower",
+                    },
+                ),
+            ],
+        },
+    ),
+    (
+        "LogicalGenerationUnit",
+        "active_power_setpoint",
+        FieldUnit::Discriminated {
+            discriminator: "power_units",
+            units: &[
+                (
+                    "NATURAL_UNITS",
+                    Unit {
+                        unit: "MW",
+                        quantity: "ActivePower",
+                    },
+                ),
+                (
+                    "COMPONENT_BASE",
+                    Unit {
+                        unit: "pu",
+                        quantity: "ActivePower",
+                    },
+                ),
+            ],
+        },
+    ),
+    (
+        "LogicalGenerationUnit",
+        "base_power",
+        FieldUnit::Fixed(Unit {
+            unit: "MVA",
+            quantity: "ApparentPower",
+        }),
+    ),
+    (
+        "LogicalGenerationUnit",
+        "power_trajectory",
+        FieldUnit::Discriminated {
+            discriminator: "power_units",
+            units: &[
+                (
+                    "NATURAL_UNITS",
+                    Unit {
+                        unit: "MW",
+                        quantity: "ActivePower",
+                    },
+                ),
+                (
+                    "COMPONENT_BASE",
+                    Unit {
+                        unit: "pu",
+                        quantity: "ActivePower",
+                    },
+                ),
+            ],
+        },
+    ),
+    (
+        "LogicalGenerationUnit",
+        "ramp_limits",
+        FieldUnit::Discriminated {
+            discriminator: "power_units",
+            units: &[
+                (
+                    "NATURAL_UNITS",
+                    Unit {
+                        unit: "MW/min",
+                        quantity: "ActivePowerChangeRate",
+                    },
+                ),
+                (
+                    "COMPONENT_BASE",
+                    Unit {
+                        unit: "pu/min",
+                        quantity: "ActivePowerChangeRate",
+                    },
+                ),
+            ],
+        },
+    ),
+    (
+        "LogicalGenerationUnit",
+        "rating",
+        FieldUnit::Discriminated {
+            discriminator: "power_units",
+            units: &[
+                (
+                    "NATURAL_UNITS",
+                    Unit {
+                        unit: "MVA",
+                        quantity: "ApparentPower",
+                    },
+                ),
+                (
+                    "COMPONENT_BASE",
+                    Unit {
+                        unit: "pu",
+                        quantity: "ApparentPower",
+                    },
+                ),
+            ],
+        },
+    ),
+    (
+        "LogicalGenerationUnit",
+        "reactive_power_limits",
+        FieldUnit::Discriminated {
+            discriminator: "power_units",
+            units: &[
+                (
+                    "NATURAL_UNITS",
+                    Unit {
+                        unit: "MVAr",
+                        quantity: "ReactivePower",
+                    },
+                ),
+                (
+                    "COMPONENT_BASE",
+                    Unit {
+                        unit: "pu",
+                        quantity: "ReactivePower",
+                    },
+                ),
+            ],
+        },
+    ),
+    (
+        "LogicalGenerationUnit",
+        "reactive_power_setpoint",
+        FieldUnit::Discriminated {
+            discriminator: "power_units",
+            units: &[
+                (
+                    "NATURAL_UNITS",
+                    Unit {
+                        unit: "MVAr",
+                        quantity: "ReactivePower",
+                    },
+                ),
+                (
+                    "COMPONENT_BASE",
+                    Unit {
+                        unit: "pu",
+                        quantity: "ReactivePower",
+                    },
+                ),
+            ],
+        },
+    ),
+    (
+        "LogicalGenerationUnit",
+        "start_time_limits",
+        FieldUnit::Fixed(Unit {
+            unit: "min",
+            quantity: "OperationalDuration",
+        }),
+    ),
+    (
+        "LogicalGenerationUnit",
+        "switching_times",
+        FieldUnit::Fixed(Unit {
+            unit: "min",
+            quantity: "OperationalDuration",
+        }),
+    ),
+    (
+        "LogicalGenerationUnit",
+        "time_at_status",
+        FieldUnit::Fixed(Unit {
+            unit: "min",
+            quantity: "OperationalDuration",
+        }),
+    ),
+    (
+        "LogicalGenerationUnit",
+        "time_limits",
+        FieldUnit::Fixed(Unit {
+            unit: "min",
+            quantity: "OperationalDuration",
+        }),
     ),
     (
         "MarconatoMachine",
@@ -6001,7 +5910,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "RenewableDispatch",
-        "active_power",
+        "active_power_setpoint",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -6032,7 +5941,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "RenewableDispatch",
-        "power_factor",
+        "power_factor_setpoint",
         FieldUnit::Fixed(Unit {
             unit: "1",
             quantity: "PowerFactor",
@@ -6056,29 +5965,6 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
                     Unit {
                         unit: "pu",
                         quantity: "ApparentPower",
-                    },
-                ),
-            ],
-        },
-    ),
-    (
-        "RenewableDispatch",
-        "reactive_power",
-        FieldUnit::Discriminated {
-            discriminator: "power_units",
-            units: &[
-                (
-                    "NATURAL_UNITS",
-                    Unit {
-                        unit: "MVAr",
-                        quantity: "ReactivePower",
-                    },
-                ),
-                (
-                    "COMPONENT_BASE",
-                    Unit {
-                        unit: "pu",
-                        quantity: "ReactivePower",
                     },
                 ),
             ],
@@ -6108,6 +5994,29 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
         },
     ),
     (
+        "RenewableDispatch",
+        "reactive_power_setpoint",
+        FieldUnit::Discriminated {
+            discriminator: "power_units",
+            units: &[
+                (
+                    "NATURAL_UNITS",
+                    Unit {
+                        unit: "MVAr",
+                        quantity: "ReactivePower",
+                    },
+                ),
+                (
+                    "COMPONENT_BASE",
+                    Unit {
+                        unit: "pu",
+                        quantity: "ReactivePower",
+                    },
+                ),
+            ],
+        },
+    ),
+    (
         "RenewableEnergyConverterTypeA",
         "t_fltr",
         FieldUnit::Fixed(Unit {
@@ -6141,7 +6050,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "RenewableNonDispatch",
-        "active_power",
+        "active_power_setpoint",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -6172,7 +6081,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "RenewableNonDispatch",
-        "power_factor",
+        "power_factor_setpoint",
         FieldUnit::Fixed(Unit {
             unit: "1",
             quantity: "PowerFactor",
@@ -6203,7 +6112,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "RenewableNonDispatch",
-        "reactive_power",
+        "reactive_power_setpoint",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -6602,29 +6511,6 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "SeriesCompensator",
-        "active_power_flow",
-        FieldUnit::Discriminated {
-            discriminator: "power_units",
-            units: &[
-                (
-                    "NATURAL_UNITS",
-                    Unit {
-                        unit: "MW",
-                        quantity: "ActivePower",
-                    },
-                ),
-                (
-                    "COMPONENT_BASE",
-                    Unit {
-                        unit: "pu",
-                        quantity: "ActivePower",
-                    },
-                ),
-            ],
-        },
-    ),
-    (
-        "SeriesCompensator",
         "base_power",
         FieldUnit::Fixed(Unit {
             unit: "MVA",
@@ -6741,29 +6627,6 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
                     Unit {
                         unit: "pu",
                         quantity: "ApparentPower",
-                    },
-                ),
-            ],
-        },
-    ),
-    (
-        "SeriesCompensator",
-        "reactive_power_flow",
-        FieldUnit::Discriminated {
-            discriminator: "power_units",
-            units: &[
-                (
-                    "NATURAL_UNITS",
-                    Unit {
-                        unit: "MVAr",
-                        quantity: "ReactivePower",
-                    },
-                ),
-                (
-                    "COMPONENT_BASE",
-                    Unit {
-                        unit: "pu",
-                        quantity: "ReactivePower",
                     },
                 ),
             ],
@@ -7317,7 +7180,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "Source",
-        "active_power",
+        "active_power_limits",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -7340,7 +7203,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "Source",
-        "active_power_limits",
+        "active_power_setpoint",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -7418,7 +7281,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "Source",
-        "reactive_power",
+        "reactive_power_limits",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -7441,7 +7304,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "Source",
-        "reactive_power_limits",
+        "reactive_power_setpoint",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -7987,15 +7850,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "SwitchedAdmittance",
-        "reactive_power_range_limits",
-        FieldUnit::Fixed(Unit {
-            unit: "1",
-            quantity: "Fraction",
-        }),
-    ),
-    (
-        "SwitchedAdmittance",
-        "solved_admittance",
+        "admittance_setting",
         FieldUnit::Discriminated {
             discriminator: "admittance_units",
             units: &[
@@ -8015,6 +7870,14 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
                 ),
             ],
         },
+    ),
+    (
+        "SwitchedAdmittance",
+        "reactive_power_range_limits",
+        FieldUnit::Fixed(Unit {
+            unit: "1",
+            quantity: "Fraction",
+        }),
     ),
     (
         "SwitchedAdmittance",
@@ -8103,7 +7966,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "SynchronousCondenser",
-        "reactive_power",
+        "reactive_power_limits",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -8126,7 +7989,15 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "SynchronousCondenser",
-        "reactive_power_limits",
+        "reactive_power_range_limits",
+        FieldUnit::Fixed(Unit {
+            unit: "1",
+            quantity: "Fraction",
+        }),
+    ),
+    (
+        "SynchronousCondenser",
+        "reactive_power_setpoint",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -8193,14 +8064,6 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
         FieldUnit::Fixed(Unit {
             unit: "s",
             quantity: "Duration",
-        }),
-    ),
-    (
-        "TModelHVDCLine",
-        "active_power_flow",
-        FieldUnit::Fixed(Unit {
-            unit: "MW",
-            quantity: "ActivePower",
         }),
     ),
     (
@@ -8309,7 +8172,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "ThermalMultiStart",
-        "active_power",
+        "active_power_limits",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -8332,7 +8195,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "ThermalMultiStart",
-        "active_power_limits",
+        "active_power_setpoint",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -8432,7 +8295,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "ThermalMultiStart",
-        "reactive_power",
+        "reactive_power_limits",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -8455,7 +8318,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "ThermalMultiStart",
-        "reactive_power_limits",
+        "reactive_power_setpoint",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -8510,7 +8373,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "ThermalStandard",
-        "active_power",
+        "active_power_limits",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -8533,7 +8396,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "ThermalStandard",
-        "active_power_limits",
+        "active_power_setpoint",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -8610,7 +8473,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "ThermalStandard",
-        "reactive_power",
+        "reactive_power_limits",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -8633,7 +8496,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "ThermalStandard",
-        "reactive_power_limits",
+        "reactive_power_setpoint",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -8872,29 +8735,6 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "TransformerCircuit",
-        "active_power_flow",
-        FieldUnit::Discriminated {
-            discriminator: "power_units",
-            units: &[
-                (
-                    "NATURAL_UNITS",
-                    Unit {
-                        unit: "MW",
-                        quantity: "ActivePower",
-                    },
-                ),
-                (
-                    "COMPONENT_BASE",
-                    Unit {
-                        unit: "pu",
-                        quantity: "ActivePower",
-                    },
-                ),
-            ],
-        },
-    ),
-    (
-        "TransformerCircuit",
         "alpha",
         FieldUnit::Fixed(Unit {
             unit: "rad",
@@ -9104,29 +8944,6 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "TransformerCircuit",
-        "reactive_power_flow",
-        FieldUnit::Discriminated {
-            discriminator: "power_units",
-            units: &[
-                (
-                    "NATURAL_UNITS",
-                    Unit {
-                        unit: "MVAr",
-                        quantity: "ReactivePower",
-                    },
-                ),
-                (
-                    "COMPONENT_BASE",
-                    Unit {
-                        unit: "pu",
-                        quantity: "ReactivePower",
-                    },
-                ),
-            ],
-        },
-    ),
-    (
-        "TransformerCircuit",
         "tap",
         FieldUnit::Fixed(Unit {
             unit: "1",
@@ -9197,7 +9014,7 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "TwoTerminalGenericHVDCLine",
-        "active_power_flow",
+        "active_power_setpoint",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -9366,29 +9183,6 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "TwoTerminalLCCLine",
-        "active_power_flow",
-        FieldUnit::Discriminated {
-            discriminator: "power_units",
-            units: &[
-                (
-                    "NATURAL_UNITS",
-                    Unit {
-                        unit: "MW",
-                        quantity: "ActivePower",
-                    },
-                ),
-                (
-                    "COMPONENT_BASE",
-                    Unit {
-                        unit: "pu",
-                        quantity: "ActivePower",
-                    },
-                ),
-            ],
-        },
-    ),
-    (
-        "TwoTerminalLCCLine",
         "base_power",
         FieldUnit::Fixed(Unit {
             unit: "MVA",
@@ -9425,14 +9219,6 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
         FieldUnit::Fixed(Unit {
             unit: "ohm",
             quantity: "Reactance",
-        }),
-    ),
-    (
-        "TwoTerminalLCCLine",
-        "inverter_extinction_angle",
-        FieldUnit::Fixed(Unit {
-            unit: "rad",
-            quantity: "Angle",
         }),
     ),
     (
@@ -9686,14 +9472,6 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "TwoTerminalLCCLine",
-        "rectifier_delay_angle",
-        FieldUnit::Fixed(Unit {
-            unit: "rad",
-            quantity: "Angle",
-        }),
-    ),
-    (
-        "TwoTerminalLCCLine",
         "rectifier_delay_angle_limits",
         FieldUnit::Fixed(Unit {
             unit: "rad",
@@ -9766,41 +9544,10 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "TwoTerminalVSCLine",
-        "active_power_flow",
-        FieldUnit::Discriminated {
-            discriminator: "power_units",
-            units: &[
-                (
-                    "NATURAL_UNITS",
-                    Unit {
-                        unit: "MW",
-                        quantity: "ActivePower",
-                    },
-                ),
-                (
-                    "COMPONENT_BASE",
-                    Unit {
-                        unit: "pu",
-                        quantity: "ActivePower",
-                    },
-                ),
-            ],
-        },
-    ),
-    (
-        "TwoTerminalVSCLine",
         "base_power",
         FieldUnit::Fixed(Unit {
             unit: "MVA",
             quantity: "ApparentPower",
-        }),
-    ),
-    (
-        "TwoTerminalVSCLine",
-        "dc_current",
-        FieldUnit::Fixed(Unit {
-            unit: "kA",
-            quantity: "CurrentFlow",
         }),
     ),
     (
@@ -10055,29 +9802,6 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "TwoTerminalVSCLine",
-        "reactive_power_from",
-        FieldUnit::Discriminated {
-            discriminator: "power_units",
-            units: &[
-                (
-                    "NATURAL_UNITS",
-                    Unit {
-                        unit: "MVAr",
-                        quantity: "ReactivePower",
-                    },
-                ),
-                (
-                    "COMPONENT_BASE",
-                    Unit {
-                        unit: "pu",
-                        quantity: "ReactivePower",
-                    },
-                ),
-            ],
-        },
-    ),
-    (
-        "TwoTerminalVSCLine",
         "reactive_power_limits_from",
         FieldUnit::Discriminated {
             discriminator: "power_units",
@@ -10124,7 +9848,30 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
     ),
     (
         "TwoTerminalVSCLine",
-        "reactive_power_to",
+        "reactive_power_setpoint_from",
+        FieldUnit::Discriminated {
+            discriminator: "power_units",
+            units: &[
+                (
+                    "NATURAL_UNITS",
+                    Unit {
+                        unit: "MVAr",
+                        quantity: "ReactivePower",
+                    },
+                ),
+                (
+                    "COMPONENT_BASE",
+                    Unit {
+                        unit: "pu",
+                        quantity: "ReactivePower",
+                    },
+                ),
+            ],
+        },
+    ),
+    (
+        "TwoTerminalVSCLine",
+        "reactive_power_setpoint_to",
         FieldUnit::Discriminated {
             discriminator: "power_units",
             units: &[
@@ -10336,11 +10083,8 @@ pub static FIELD_UNITS: &[(&str, &str, FieldUnit)] = &[
 ];
 /// `(type, field, base field)`: the sibling field that holds the base of a `pu` value, sorted.
 pub static UNIT_BASES: &[(&str, &str, &str)] = &[
-    ("ACBus", "magnitude", "base_voltage"),
     ("ACBus", "voltage_limits", "base_voltage"),
     ("ACBus", "voltage_setpoint", "base_voltage"),
-    ("DCBus", "magnitude", "base_voltage"),
-    ("DCBus", "voltage_limits", "base_voltage"),
     ("Source", "internal_voltage", "base_voltage"),
 ];
 /// `(quantity, unit, factor)`: a value in `unit` times `factor` is in the
@@ -10360,9 +10104,12 @@ pub static CONVERSION_FACTORS: &[(&str, &str, f64)] = &[
     ("Conductance", "S", 1f64),
     ("CostPerCapacity", "USD/MW", 1f64),
     ("CostPerEnergy", "USD/MWh", 1f64),
+    ("CostPerEnergyInput", "USD/GJ", 1.05505585262f64),
+    ("CostPerEnergyInput", "USD/MMBtu", 1f64),
     ("CostPerLevel", "USD/m", 1f64),
     ("CostPerMass", "USD/t", 1f64),
     ("CostPerTime", "USD/h", 1f64),
+    ("CostPerVolume", "USD/L", 1000f64),
     ("CostPerVolume", "USD/m3", 1f64),
     ("CurrentFlow", "A", 0.001f64),
     ("CurrentFlow", "kA", 1f64),
@@ -10377,6 +10124,10 @@ pub static CONVERSION_FACTORS: &[(&str, &str, f64)] = &[
     ("Elevation", "m", 1f64),
     ("EmissionRate", "Mt/MWh", 1000000f64),
     ("EmissionRate", "t/MWh", 1f64),
+    ("EnergyInput", "GJ", 0.9478171203133172f64),
+    ("EnergyInput", "MMBtu", 1f64),
+    ("EnergyInputRate", "GJ/h", 0.9478171203133172f64),
+    ("EnergyInputRate", "MMBtu/h", 1f64),
     ("Fraction", "1", 1f64),
     ("FractionPerTime", "1/min", 1f64),
     ("Frequency", "Hz", 1f64),
@@ -10402,8 +10153,10 @@ pub static CONVERSION_FACTORS: &[(&str, &str, f64)] = &[
     ("Susceptance", "S", 1f64),
     ("Voltage", "kV", 1f64),
     ("VoltagePerPower", "kV/MW", 1f64),
+    ("Volume", "L", 0.001f64),
     ("Volume", "km3", 1000000000f64),
     ("Volume", "m3", 1f64),
+    ("VolumeFlowRate", "L/h", 0.00000027777777777777776f64),
     ("VolumeFlowRate", "m3/s", 1f64),
 ];
 /// The unit of `type_name.field`, if the schema declares one.

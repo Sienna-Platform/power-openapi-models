@@ -3,7 +3,7 @@
  * Do not edit manually.
  * PowerCoreOpenAPIModels
  * Shared types for the Sienna power systems ecosystem: curves, enums, helpers (MinMax, UpDown, CostCurve, etc.)
- * OpenAPI spec version: 0.5.0
+ * OpenAPI spec version: 0.6.0
  */
 import * as zod from "zod";
 
@@ -21,7 +21,7 @@ export const ACBus = zod
     available: zod
       .boolean()
       .describe(
-        "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations. This field should not be confused with the ISOLATED enum value.",
+        "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). This field should not be confused with the ISOLATED enum value.",
       ),
     bustype: zod
       .enum(["PQ", "PV", "REF", "ISOLATED", "SLACK"])
@@ -29,23 +29,11 @@ export const ACBus = zod
       .describe(
         "Classification of an AC bus for power flow, following the MATPOWER bus-type convention. `PQ` marks a bus with no in-service generation that regulates voltage; it can still have a `voltage_setpoint` that remote devices hold, or that a droop or a reactive power limit stops them from reaching. `PV` marks a bus with in-service generation that regulates voltage: generators, storage, synchronous condensers or sources. Those devices hold the `voltage_setpoint` of the bus they regulate, this bus or their `remote_regulated_bus`; `REF` names the reference for the system voltage angle; `SLACK` balances the system active and reactive mismatch and sets the reference angle; `ISOLATED` marks a bus not connected to the network.",
       ),
-    angle: zod
-      .number()
-      .optional()
-      .describe(
-        "Solved voltage angle from the last power flow, or the start value for the next solve. Units: rad.",
-      ),
-    magnitude: zod
-      .number()
-      .optional()
-      .describe(
-        "Solved voltage magnitude from the last power flow, or the start value for the next solve, as a multiple of `base_voltage`. This is a result, not a control target; the target is `voltage_setpoint`. Units: pu.",
-      ),
     voltage_setpoint: zod
       .number()
       .nullish()
       .describe(
-        "Scheduled voltage magnitude for this bus, as a multiple of `base_voltage`. It is the target of every device that regulates this bus, at the bus or from a remote terminal. The devices that regulate this bus hold it at this value unless a droop or a reactive power limit prevents it. `null` when no device regulates this bus. Units: pu.",
+        "Voltage magnitude target for this bus, as a multiple of `base_voltage`. It is the only voltage input of the bus. The devices that regulate this bus to a setpoint, at the bus or from a remote terminal, target this value. Switched shunts and transformers regulate within their own voltage bands and do not use this field. `null` when no device regulates this bus to a setpoint. The solved voltage magnitude and angle are outputs, not fields of this record. Units: pu.",
       ),
     voltage_limits: zod
       .strictObject({
@@ -206,7 +194,7 @@ export const CapitalCost = zod
               .describe("Units: the curve's y-axis unit."),
           })
           .describe(
-            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
           ),
         zod
           .strictObject({
@@ -874,7 +862,7 @@ export const CapitalCost = zod
           ),
       ])
       .describe(
-        "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+        "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
       ),
     interconnection_cost: zod.number().optional(),
   })
@@ -1116,7 +1104,7 @@ export const StorageCapitalCost = zod
               .describe("Units: the curve's y-axis unit."),
           })
           .describe(
-            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
           ),
         zod
           .strictObject({
@@ -1786,7 +1774,7 @@ export const StorageCapitalCost = zod
           ),
       ])
       .describe(
-        "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+        "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
       ),
     discharge_capital_cost: zod
       .union([
@@ -1877,7 +1865,7 @@ export const StorageCapitalCost = zod
               .describe("Units: the curve's y-axis unit."),
           })
           .describe(
-            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
           ),
         zod
           .strictObject({
@@ -2555,7 +2543,7 @@ export const StorageCapitalCost = zod
           ),
       ])
       .describe(
-        "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+        "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
       ),
     energy_capital_cost: zod
       .union([
@@ -2644,7 +2632,7 @@ export const StorageCapitalCost = zod
               .describe("Units: the curve's y-axis unit."),
           })
           .describe(
-            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
           ),
         zod
           .strictObject({
@@ -3314,7 +3302,7 @@ export const StorageCapitalCost = zod
           ),
       ])
       .describe(
-        "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+        "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
       ),
     interconnection_cost: zod.number(),
   })
@@ -3608,7 +3596,7 @@ export const MarketBidCost = zod
           .describe("Units: the curve's y-axis unit."),
       })
       .describe(
-        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
       ),
     start_up: zod
       .strictObject({
@@ -3703,7 +3691,7 @@ export const MarketBidCost = zod
           .describe("Units: the curve's y-axis unit."),
       })
       .describe(
-        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
       ),
     incremental_offer_curves: zod
       .strictObject({
@@ -3801,7 +3789,7 @@ export const MarketBidCost = zod
                   .describe("Units: the curve's y-axis unit."),
               })
               .describe(
-                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
               ),
             zod
               .strictObject({
@@ -4511,7 +4499,7 @@ export const MarketBidCost = zod
               ),
           ])
           .describe(
-            "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+            "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
           ),
         variable_cost_type: zod
           .literal("COST")
@@ -4603,7 +4591,7 @@ export const MarketBidCost = zod
               .describe("Units: the curve's y-axis unit."),
           })
           .describe(
-            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
           ),
       })
       .describe(
@@ -4705,7 +4693,7 @@ export const MarketBidCost = zod
                   .describe("Units: the curve's y-axis unit."),
               })
               .describe(
-                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
               ),
             zod
               .strictObject({
@@ -5415,7 +5403,7 @@ export const MarketBidCost = zod
               ),
           ])
           .describe(
-            "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+            "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
           ),
         variable_cost_type: zod
           .literal("COST")
@@ -5507,7 +5495,7 @@ export const MarketBidCost = zod
               .describe("Units: the curve's y-axis unit."),
           })
           .describe(
-            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
           ),
       })
       .describe(
@@ -5744,7 +5732,7 @@ export const CostCurve = zod
               .describe("Units: the curve's y-axis unit."),
           })
           .describe(
-            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
           ),
         zod
           .strictObject({
@@ -6412,7 +6400,7 @@ export const CostCurve = zod
           ),
       ])
       .describe(
-        "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+        "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
       ),
     variable_cost_type: zod
       .enum(["COST"])
@@ -6492,7 +6480,7 @@ export const CostCurve = zod
           .describe("Units: the curve's y-axis unit."),
       })
       .describe(
-        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
       ),
   })
   .describe(
@@ -6612,7 +6600,7 @@ export const CurrentLossCurve = zod
               .describe("Units: the curve's y-axis unit."),
           })
           .describe(
-            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
           ),
         zod
           .strictObject({
@@ -6715,7 +6703,7 @@ export const DCBus = zod
     available: zod
       .boolean()
       .describe(
-        "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
       ),
     base_voltage: zod
       .number()
@@ -6728,12 +6716,6 @@ export const DCBus = zod
       .int()
       .optional()
       .describe("ID of the load zone containing the DC bus."),
-    magnitude: zod
-      .number()
-      .optional()
-      .describe(
-        "Voltage as a multiple of `base_voltage`. in psy5 a required param with an option to be nothing. Units: pu.",
-      ),
     name: zod
       .string()
       .describe(
@@ -6750,6 +6732,12 @@ export const DCBus = zod
       .optional()
       .describe(
         "A pair of values bounding a quantity from below (`min`) and from above (`max`).",
+      ),
+    voltage_setpoint: zod
+      .number()
+      .nullish()
+      .describe(
+        "DC voltage target for this bus: the voltage that the devices regulating this bus hold. `null` when no device regulates the DC voltage of this bus. The solved DC voltage is an output, not a field of this record. Units: kV.",
       ),
   })
   .describe("A DC bus.");
@@ -6904,7 +6892,7 @@ export const EmissionsData = zod
               .describe("Units: the curve's y-axis unit."),
           })
           .describe(
-            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
           ),
         zod
           .strictObject({
@@ -7572,7 +7560,7 @@ export const EmissionsData = zod
           ),
       ])
       .describe(
-        "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+        "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
       ),
     basis: zod
       .enum(["FUEL_INPUT", "POWER_OUTPUT"])
@@ -7666,81 +7654,94 @@ export const FdbdPnts = zod
 export type FdbdPnts = zod.input<typeof FdbdPnts>;
 export type FdbdPntsOutput = zod.output<typeof FdbdPnts>;
 
-const fuelCurveStartupFuelOfftakeCurveTypeDefault = `INPUT_OUTPUT`;
-const fuelCurveStartupFuelOfftakeFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
-const fuelCurveStartupFuelOfftakeFunctionDataTwoFunctionTypeDefault = `LINEAR`;
-const fuelCurveStartupFuelOfftakeFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
-const fuelCurveValueCurveOneCurveTypeDefault = `INPUT_OUTPUT`;
-const fuelCurveValueCurveOneFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
-const fuelCurveValueCurveOneFunctionDataTwoFunctionTypeDefault = `LINEAR`;
-const fuelCurveValueCurveOneFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
-const fuelCurveValueCurveTwoCurveTypeDefault = `INCREMENTAL`;
-const fuelCurveValueCurveTwoFunctionDataOneFunctionTypeDefault = `LINEAR`;
-const fuelCurveValueCurveTwoFunctionDataTwoFunctionTypeDefault = `PIECEWISE_STEP`;
-const fuelCurveValueCurveThreeCurveTypeDefault = `AVERAGE_RATE`;
-const fuelCurveValueCurveThreeFunctionDataOneFunctionTypeDefault = `LINEAR`;
-const fuelCurveValueCurveThreeFunctionDataTwoFunctionTypeDefault = `PIECEWISE_STEP`;
-const fuelCurveValueCurveFourCurveTypeDefault = `TIME_SERIES_INPUT_OUTPUT`;
-const fuelCurveValueCurveFourFunctionDataOneFunctionTypeDefault = `LINEAR`;
-const fuelCurveValueCurveFourFunctionDataTwoFunctionTypeDefault = `QUADRATIC`;
-const fuelCurveValueCurveFourFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
-const fuelCurveValueCurveFourFunctionDataFourFunctionTypeDefault = `PIECEWISE_STEP`;
-const fuelCurveValueCurveFourFunctionDataFiveFunctionTypeDefault = `TIME_SERIES_LINEAR`;
-const fuelCurveValueCurveFourFunctionDataSixFunctionTypeDefault = `TIME_SERIES_QUADRATIC`;
-const fuelCurveValueCurveFourFunctionDataSevenFunctionTypeDefault = `TIME_SERIES_PIECEWISE_LINEAR`;
-const fuelCurveValueCurveFourFunctionDataEightFunctionTypeDefault = `TIME_SERIES_PIECEWISE_STEP`;
-const fuelCurveValueCurveFiveCurveTypeDefault = `TIME_SERIES_INCREMENTAL`;
-const fuelCurveValueCurveFiveFunctionDataOneFunctionTypeDefault = `LINEAR`;
-const fuelCurveValueCurveFiveFunctionDataTwoFunctionTypeDefault = `QUADRATIC`;
-const fuelCurveValueCurveFiveFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
-const fuelCurveValueCurveFiveFunctionDataFourFunctionTypeDefault = `PIECEWISE_STEP`;
-const fuelCurveValueCurveFiveFunctionDataFiveFunctionTypeDefault = `TIME_SERIES_LINEAR`;
-const fuelCurveValueCurveFiveFunctionDataSixFunctionTypeDefault = `TIME_SERIES_QUADRATIC`;
-const fuelCurveValueCurveFiveFunctionDataSevenFunctionTypeDefault = `TIME_SERIES_PIECEWISE_LINEAR`;
-const fuelCurveValueCurveFiveFunctionDataEightFunctionTypeDefault = `TIME_SERIES_PIECEWISE_STEP`;
-const fuelCurveValueCurveSixCurveTypeDefault = `TIME_SERIES_AVERAGE_RATE`;
-const fuelCurveValueCurveSixFunctionDataOneFunctionTypeDefault = `LINEAR`;
-const fuelCurveValueCurveSixFunctionDataTwoFunctionTypeDefault = `QUADRATIC`;
-const fuelCurveValueCurveSixFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
-const fuelCurveValueCurveSixFunctionDataFourFunctionTypeDefault = `PIECEWISE_STEP`;
-const fuelCurveValueCurveSixFunctionDataFiveFunctionTypeDefault = `TIME_SERIES_LINEAR`;
-const fuelCurveValueCurveSixFunctionDataSixFunctionTypeDefault = `TIME_SERIES_QUADRATIC`;
-const fuelCurveValueCurveSixFunctionDataSevenFunctionTypeDefault = `TIME_SERIES_PIECEWISE_LINEAR`;
-const fuelCurveValueCurveSixFunctionDataEightFunctionTypeDefault = `TIME_SERIES_PIECEWISE_STEP`;
-const fuelCurveVariableCostTypeDefault = `FUEL`;
-const fuelCurveVomCostCurveTypeDefault = `INPUT_OUTPUT`;
-const fuelCurveVomCostFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
-const fuelCurveVomCostFunctionDataTwoFunctionTypeDefault = `LINEAR`;
-const fuelCurveVomCostFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
-export const FuelCurve = zod
+const energyInputCurveStartupEnergyInputOfftakeCurveTypeDefault = `INPUT_OUTPUT`;
+const energyInputCurveStartupEnergyInputOfftakeFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
+const energyInputCurveStartupEnergyInputOfftakeFunctionDataTwoFunctionTypeDefault = `LINEAR`;
+const energyInputCurveStartupEnergyInputOfftakeFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
+const energyInputCurveValueCurveOneCurveTypeDefault = `INPUT_OUTPUT`;
+const energyInputCurveValueCurveOneFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
+const energyInputCurveValueCurveOneFunctionDataTwoFunctionTypeDefault = `LINEAR`;
+const energyInputCurveValueCurveOneFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
+const energyInputCurveValueCurveTwoCurveTypeDefault = `INCREMENTAL`;
+const energyInputCurveValueCurveTwoFunctionDataOneFunctionTypeDefault = `LINEAR`;
+const energyInputCurveValueCurveTwoFunctionDataTwoFunctionTypeDefault = `PIECEWISE_STEP`;
+const energyInputCurveValueCurveThreeCurveTypeDefault = `AVERAGE_RATE`;
+const energyInputCurveValueCurveThreeFunctionDataOneFunctionTypeDefault = `LINEAR`;
+const energyInputCurveValueCurveThreeFunctionDataTwoFunctionTypeDefault = `PIECEWISE_STEP`;
+const energyInputCurveValueCurveFourCurveTypeDefault = `TIME_SERIES_INPUT_OUTPUT`;
+const energyInputCurveValueCurveFourFunctionDataOneFunctionTypeDefault = `LINEAR`;
+const energyInputCurveValueCurveFourFunctionDataTwoFunctionTypeDefault = `QUADRATIC`;
+const energyInputCurveValueCurveFourFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
+const energyInputCurveValueCurveFourFunctionDataFourFunctionTypeDefault = `PIECEWISE_STEP`;
+const energyInputCurveValueCurveFourFunctionDataFiveFunctionTypeDefault = `TIME_SERIES_LINEAR`;
+const energyInputCurveValueCurveFourFunctionDataSixFunctionTypeDefault = `TIME_SERIES_QUADRATIC`;
+const energyInputCurveValueCurveFourFunctionDataSevenFunctionTypeDefault = `TIME_SERIES_PIECEWISE_LINEAR`;
+const energyInputCurveValueCurveFourFunctionDataEightFunctionTypeDefault = `TIME_SERIES_PIECEWISE_STEP`;
+const energyInputCurveValueCurveFiveCurveTypeDefault = `TIME_SERIES_INCREMENTAL`;
+const energyInputCurveValueCurveFiveFunctionDataOneFunctionTypeDefault = `LINEAR`;
+const energyInputCurveValueCurveFiveFunctionDataTwoFunctionTypeDefault = `QUADRATIC`;
+const energyInputCurveValueCurveFiveFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
+const energyInputCurveValueCurveFiveFunctionDataFourFunctionTypeDefault = `PIECEWISE_STEP`;
+const energyInputCurveValueCurveFiveFunctionDataFiveFunctionTypeDefault = `TIME_SERIES_LINEAR`;
+const energyInputCurveValueCurveFiveFunctionDataSixFunctionTypeDefault = `TIME_SERIES_QUADRATIC`;
+const energyInputCurveValueCurveFiveFunctionDataSevenFunctionTypeDefault = `TIME_SERIES_PIECEWISE_LINEAR`;
+const energyInputCurveValueCurveFiveFunctionDataEightFunctionTypeDefault = `TIME_SERIES_PIECEWISE_STEP`;
+const energyInputCurveValueCurveSixCurveTypeDefault = `TIME_SERIES_AVERAGE_RATE`;
+const energyInputCurveValueCurveSixFunctionDataOneFunctionTypeDefault = `LINEAR`;
+const energyInputCurveValueCurveSixFunctionDataTwoFunctionTypeDefault = `QUADRATIC`;
+const energyInputCurveValueCurveSixFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
+const energyInputCurveValueCurveSixFunctionDataFourFunctionTypeDefault = `PIECEWISE_STEP`;
+const energyInputCurveValueCurveSixFunctionDataFiveFunctionTypeDefault = `TIME_SERIES_LINEAR`;
+const energyInputCurveValueCurveSixFunctionDataSixFunctionTypeDefault = `TIME_SERIES_QUADRATIC`;
+const energyInputCurveValueCurveSixFunctionDataSevenFunctionTypeDefault = `TIME_SERIES_PIECEWISE_LINEAR`;
+const energyInputCurveValueCurveSixFunctionDataEightFunctionTypeDefault = `TIME_SERIES_PIECEWISE_STEP`;
+const energyInputCurveVariableCostTypeDefault = `ENERGY_INPUT`;
+const energyInputCurveVomCostCurveTypeDefault = `INPUT_OUTPUT`;
+const energyInputCurveVomCostFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
+const energyInputCurveVomCostFunctionDataTwoFunctionTypeDefault = `LINEAR`;
+const energyInputCurveVomCostFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
+export const EnergyInputCurve = zod
   .strictObject({
-    fuel_cost: zod
-      .number()
-      .nullish()
+    energy_input_cost: zod
+      .union([
+        zod.number(),
+        zod
+          .strictObject({
+            association_id: zod
+              .int()
+              .describe(
+                "Store-minted id of the time series association whose values supply this value over time. Resolved against the accompanying time series store on read; minted by that store and meaningful only against it, never assigned by a document producer.",
+              ),
+          })
+          .describe("Reference to a stored time series of a scalar value."),
+      ])
       .describe(
-        "Fixed fuel cost in USD per one `fuel_units` of fuel, or null when fuel_cost_time_series names a time-varying one. Exactly one of the two is set; producers and consumers enforce it.",
+        "Price of the energy input. Units: per energy_input_cost_units .",
       ),
-    fuel_cost_time_series: zod
-      .int()
-      .nullish()
+    energy_input_cost_units: zod
+      .string()
       .describe(
-        "Store-minted id of the fuel-cost time series association, or null when fuel_cost carries a fixed value. Exactly one of the two is set.",
+        "Unit of `energy_input_cost`, per a unit of the same quantity as `energy_input_units`, such as USD/GJ for an input in MMBtu.",
       ),
-    fuel_units: zod
-      .enum(["MMBTU", "GJ"])
+    energy_input_type: zod
+      .enum(["FUEL", "HEAT"])
+      .optional()
       .describe(
-        "Fuel quantity a `FuelCurve` is expressed in: `MMBTU` (million British thermal units) or `GJ` (gigajoules) of heat content.",
+        "What an `EnergyInputCurve` takes in: `FUEL` the device burns, or `HEAT` it receives from outside, such as a steam turbine fed by a heat recovery steam generator.",
       ),
+    energy_input_units: zod
+      .string()
+      .describe("Unit of the energy input: heat content or fuel volume."),
     power_units: zod
       .enum(["COMPONENT_BASE", "NATURAL_UNITS"])
       .describe(
         "Unit basis a stored value is expressed in. COMPONENT_BASE: per-unit against a base the component records itself. NATURAL_UNITS: the quantity's own physical unit. No system-wide option: a value per-unitized against a shared base records that base on the component and rides as COMPONENT_BASE. Used in three scopes, each read against its own record rather than a document-wide table: a component's own `power_units` (against that component's `base_power`), a cost payload's own `power_units` (e.g. `CostCurve`, against the owning component's `base_power`), and a time series association's own `unit_system` (governing only that one series).",
       ),
-    startup_fuel_offtake: zod
+    startup_energy_input_offtake: zod
       .strictObject({
         curve_type: zod
           .literal("INPUT_OUTPUT")
-          .default(fuelCurveStartupFuelOfftakeCurveTypeDefault),
+          .default(energyInputCurveStartupEnergyInputOfftakeCurveTypeDefault),
         function_data: zod.union([
           zod
             .strictObject({
@@ -7750,7 +7751,7 @@ export const FuelCurve = zod
               function_type: zod
                 .literal("QUADRATIC")
                 .default(
-                  fuelCurveStartupFuelOfftakeFunctionDataOneFunctionTypeDefault,
+                  energyInputCurveStartupEnergyInputOfftakeFunctionDataOneFunctionTypeDefault,
                 ),
               proportional_term: zod
                 .number()
@@ -7774,7 +7775,7 @@ export const FuelCurve = zod
               function_type: zod
                 .literal("LINEAR")
                 .default(
-                  fuelCurveStartupFuelOfftakeFunctionDataTwoFunctionTypeDefault,
+                  energyInputCurveStartupEnergyInputOfftakeFunctionDataTwoFunctionTypeDefault,
                 ),
               proportional_term: zod
                 .number()
@@ -7790,7 +7791,7 @@ export const FuelCurve = zod
               function_type: zod
                 .literal("PIECEWISE_LINEAR")
                 .default(
-                  fuelCurveStartupFuelOfftakeFunctionDataThreeFunctionTypeDefault,
+                  energyInputCurveStartupEnergyInputOfftakeFunctionDataThreeFunctionTypeDefault,
                 ),
               points: zod.array(
                 zod
@@ -7818,7 +7819,7 @@ export const FuelCurve = zod
       })
       .optional()
       .describe(
-        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
       ),
     value_curve: zod
       .union([
@@ -7826,7 +7827,7 @@ export const FuelCurve = zod
           .strictObject({
             curve_type: zod
               .literal("INPUT_OUTPUT")
-              .default(fuelCurveValueCurveOneCurveTypeDefault),
+              .default(energyInputCurveValueCurveOneCurveTypeDefault),
             function_data: zod.union([
               zod
                 .strictObject({
@@ -7836,7 +7837,7 @@ export const FuelCurve = zod
                   function_type: zod
                     .literal("QUADRATIC")
                     .default(
-                      fuelCurveValueCurveOneFunctionDataOneFunctionTypeDefault,
+                      energyInputCurveValueCurveOneFunctionDataOneFunctionTypeDefault,
                     ),
                   proportional_term: zod
                     .number()
@@ -7860,7 +7861,7 @@ export const FuelCurve = zod
                   function_type: zod
                     .literal("LINEAR")
                     .default(
-                      fuelCurveValueCurveOneFunctionDataTwoFunctionTypeDefault,
+                      energyInputCurveValueCurveOneFunctionDataTwoFunctionTypeDefault,
                     ),
                   proportional_term: zod
                     .number()
@@ -7876,7 +7877,7 @@ export const FuelCurve = zod
                   function_type: zod
                     .literal("PIECEWISE_LINEAR")
                     .default(
-                      fuelCurveValueCurveOneFunctionDataThreeFunctionTypeDefault,
+                      energyInputCurveValueCurveOneFunctionDataThreeFunctionTypeDefault,
                     ),
                   points: zod.array(
                     zod
@@ -7907,13 +7908,13 @@ export const FuelCurve = zod
               .describe("Units: the curve's y-axis unit."),
           })
           .describe(
-            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
           ),
         zod
           .strictObject({
             curve_type: zod
               .literal("INCREMENTAL")
-              .default(fuelCurveValueCurveTwoCurveTypeDefault),
+              .default(energyInputCurveValueCurveTwoCurveTypeDefault),
             function_data: zod.union([
               zod
                 .strictObject({
@@ -7923,7 +7924,7 @@ export const FuelCurve = zod
                   function_type: zod
                     .literal("LINEAR")
                     .default(
-                      fuelCurveValueCurveTwoFunctionDataOneFunctionTypeDefault,
+                      energyInputCurveValueCurveTwoFunctionDataOneFunctionTypeDefault,
                     ),
                   proportional_term: zod
                     .number()
@@ -7939,7 +7940,7 @@ export const FuelCurve = zod
                   function_type: zod
                     .literal("PIECEWISE_STEP")
                     .default(
-                      fuelCurveValueCurveTwoFunctionDataTwoFunctionTypeDefault,
+                      energyInputCurveValueCurveTwoFunctionDataTwoFunctionTypeDefault,
                     ),
                   x_coords: zod.array(
                     zod
@@ -7972,7 +7973,7 @@ export const FuelCurve = zod
           .strictObject({
             curve_type: zod
               .literal("AVERAGE_RATE")
-              .default(fuelCurveValueCurveThreeCurveTypeDefault),
+              .default(energyInputCurveValueCurveThreeCurveTypeDefault),
             function_data: zod.union([
               zod
                 .strictObject({
@@ -7982,7 +7983,7 @@ export const FuelCurve = zod
                   function_type: zod
                     .literal("LINEAR")
                     .default(
-                      fuelCurveValueCurveThreeFunctionDataOneFunctionTypeDefault,
+                      energyInputCurveValueCurveThreeFunctionDataOneFunctionTypeDefault,
                     ),
                   proportional_term: zod
                     .number()
@@ -7998,7 +7999,7 @@ export const FuelCurve = zod
                   function_type: zod
                     .literal("PIECEWISE_STEP")
                     .default(
-                      fuelCurveValueCurveThreeFunctionDataTwoFunctionTypeDefault,
+                      energyInputCurveValueCurveThreeFunctionDataTwoFunctionTypeDefault,
                     ),
                   x_coords: zod.array(
                     zod
@@ -8031,7 +8032,7 @@ export const FuelCurve = zod
           .strictObject({
             curve_type: zod
               .literal("TIME_SERIES_INPUT_OUTPUT")
-              .default(fuelCurveValueCurveFourCurveTypeDefault),
+              .default(energyInputCurveValueCurveFourCurveTypeDefault),
             function_data: zod
               .union([
                 zod
@@ -8042,7 +8043,7 @@ export const FuelCurve = zod
                     function_type: zod
                       .literal("LINEAR")
                       .default(
-                        fuelCurveValueCurveFourFunctionDataOneFunctionTypeDefault,
+                        energyInputCurveValueCurveFourFunctionDataOneFunctionTypeDefault,
                       ),
                     proportional_term: zod
                       .number()
@@ -8061,7 +8062,7 @@ export const FuelCurve = zod
                     function_type: zod
                       .literal("QUADRATIC")
                       .default(
-                        fuelCurveValueCurveFourFunctionDataTwoFunctionTypeDefault,
+                        energyInputCurveValueCurveFourFunctionDataTwoFunctionTypeDefault,
                       ),
                     proportional_term: zod
                       .number()
@@ -8082,7 +8083,7 @@ export const FuelCurve = zod
                     function_type: zod
                       .literal("PIECEWISE_LINEAR")
                       .default(
-                        fuelCurveValueCurveFourFunctionDataThreeFunctionTypeDefault,
+                        energyInputCurveValueCurveFourFunctionDataThreeFunctionTypeDefault,
                       ),
                     points: zod.array(
                       zod
@@ -8111,7 +8112,7 @@ export const FuelCurve = zod
                     function_type: zod
                       .literal("PIECEWISE_STEP")
                       .default(
-                        fuelCurveValueCurveFourFunctionDataFourFunctionTypeDefault,
+                        energyInputCurveValueCurveFourFunctionDataFourFunctionTypeDefault,
                       ),
                     x_coords: zod.array(
                       zod
@@ -8132,7 +8133,7 @@ export const FuelCurve = zod
                     function_type: zod
                       .literal("TIME_SERIES_LINEAR")
                       .default(
-                        fuelCurveValueCurveFourFunctionDataFiveFunctionTypeDefault,
+                        energyInputCurveValueCurveFourFunctionDataFiveFunctionTypeDefault,
                       ),
                     association_id: zod
                       .int()
@@ -8148,7 +8149,7 @@ export const FuelCurve = zod
                     function_type: zod
                       .literal("TIME_SERIES_QUADRATIC")
                       .default(
-                        fuelCurveValueCurveFourFunctionDataSixFunctionTypeDefault,
+                        energyInputCurveValueCurveFourFunctionDataSixFunctionTypeDefault,
                       ),
                     association_id: zod
                       .int()
@@ -8164,7 +8165,7 @@ export const FuelCurve = zod
                     function_type: zod
                       .literal("TIME_SERIES_PIECEWISE_LINEAR")
                       .default(
-                        fuelCurveValueCurveFourFunctionDataSevenFunctionTypeDefault,
+                        energyInputCurveValueCurveFourFunctionDataSevenFunctionTypeDefault,
                       ),
                     association_id: zod
                       .int()
@@ -8180,7 +8181,7 @@ export const FuelCurve = zod
                     function_type: zod
                       .literal("TIME_SERIES_PIECEWISE_STEP")
                       .default(
-                        fuelCurveValueCurveFourFunctionDataEightFunctionTypeDefault,
+                        energyInputCurveValueCurveFourFunctionDataEightFunctionTypeDefault,
                       ),
                     association_id: zod
                       .int()
@@ -8209,7 +8210,7 @@ export const FuelCurve = zod
           .strictObject({
             curve_type: zod
               .literal("TIME_SERIES_INCREMENTAL")
-              .default(fuelCurveValueCurveFiveCurveTypeDefault),
+              .default(energyInputCurveValueCurveFiveCurveTypeDefault),
             function_data: zod
               .union([
                 zod
@@ -8220,7 +8221,7 @@ export const FuelCurve = zod
                     function_type: zod
                       .literal("LINEAR")
                       .default(
-                        fuelCurveValueCurveFiveFunctionDataOneFunctionTypeDefault,
+                        energyInputCurveValueCurveFiveFunctionDataOneFunctionTypeDefault,
                       ),
                     proportional_term: zod
                       .number()
@@ -8239,7 +8240,7 @@ export const FuelCurve = zod
                     function_type: zod
                       .literal("QUADRATIC")
                       .default(
-                        fuelCurveValueCurveFiveFunctionDataTwoFunctionTypeDefault,
+                        energyInputCurveValueCurveFiveFunctionDataTwoFunctionTypeDefault,
                       ),
                     proportional_term: zod
                       .number()
@@ -8260,7 +8261,7 @@ export const FuelCurve = zod
                     function_type: zod
                       .literal("PIECEWISE_LINEAR")
                       .default(
-                        fuelCurveValueCurveFiveFunctionDataThreeFunctionTypeDefault,
+                        energyInputCurveValueCurveFiveFunctionDataThreeFunctionTypeDefault,
                       ),
                     points: zod.array(
                       zod
@@ -8289,7 +8290,7 @@ export const FuelCurve = zod
                     function_type: zod
                       .literal("PIECEWISE_STEP")
                       .default(
-                        fuelCurveValueCurveFiveFunctionDataFourFunctionTypeDefault,
+                        energyInputCurveValueCurveFiveFunctionDataFourFunctionTypeDefault,
                       ),
                     x_coords: zod.array(
                       zod
@@ -8310,7 +8311,7 @@ export const FuelCurve = zod
                     function_type: zod
                       .literal("TIME_SERIES_LINEAR")
                       .default(
-                        fuelCurveValueCurveFiveFunctionDataFiveFunctionTypeDefault,
+                        energyInputCurveValueCurveFiveFunctionDataFiveFunctionTypeDefault,
                       ),
                     association_id: zod
                       .int()
@@ -8326,7 +8327,7 @@ export const FuelCurve = zod
                     function_type: zod
                       .literal("TIME_SERIES_QUADRATIC")
                       .default(
-                        fuelCurveValueCurveFiveFunctionDataSixFunctionTypeDefault,
+                        energyInputCurveValueCurveFiveFunctionDataSixFunctionTypeDefault,
                       ),
                     association_id: zod
                       .int()
@@ -8342,7 +8343,7 @@ export const FuelCurve = zod
                     function_type: zod
                       .literal("TIME_SERIES_PIECEWISE_LINEAR")
                       .default(
-                        fuelCurveValueCurveFiveFunctionDataSevenFunctionTypeDefault,
+                        energyInputCurveValueCurveFiveFunctionDataSevenFunctionTypeDefault,
                       ),
                     association_id: zod
                       .int()
@@ -8358,7 +8359,7 @@ export const FuelCurve = zod
                     function_type: zod
                       .literal("TIME_SERIES_PIECEWISE_STEP")
                       .default(
-                        fuelCurveValueCurveFiveFunctionDataEightFunctionTypeDefault,
+                        energyInputCurveValueCurveFiveFunctionDataEightFunctionTypeDefault,
                       ),
                     association_id: zod
                       .int()
@@ -8393,7 +8394,7 @@ export const FuelCurve = zod
           .strictObject({
             curve_type: zod
               .literal("TIME_SERIES_AVERAGE_RATE")
-              .default(fuelCurveValueCurveSixCurveTypeDefault),
+              .default(energyInputCurveValueCurveSixCurveTypeDefault),
             function_data: zod
               .union([
                 zod
@@ -8404,7 +8405,7 @@ export const FuelCurve = zod
                     function_type: zod
                       .literal("LINEAR")
                       .default(
-                        fuelCurveValueCurveSixFunctionDataOneFunctionTypeDefault,
+                        energyInputCurveValueCurveSixFunctionDataOneFunctionTypeDefault,
                       ),
                     proportional_term: zod
                       .number()
@@ -8423,7 +8424,7 @@ export const FuelCurve = zod
                     function_type: zod
                       .literal("QUADRATIC")
                       .default(
-                        fuelCurveValueCurveSixFunctionDataTwoFunctionTypeDefault,
+                        energyInputCurveValueCurveSixFunctionDataTwoFunctionTypeDefault,
                       ),
                     proportional_term: zod
                       .number()
@@ -8444,7 +8445,7 @@ export const FuelCurve = zod
                     function_type: zod
                       .literal("PIECEWISE_LINEAR")
                       .default(
-                        fuelCurveValueCurveSixFunctionDataThreeFunctionTypeDefault,
+                        energyInputCurveValueCurveSixFunctionDataThreeFunctionTypeDefault,
                       ),
                     points: zod.array(
                       zod
@@ -8473,7 +8474,7 @@ export const FuelCurve = zod
                     function_type: zod
                       .literal("PIECEWISE_STEP")
                       .default(
-                        fuelCurveValueCurveSixFunctionDataFourFunctionTypeDefault,
+                        energyInputCurveValueCurveSixFunctionDataFourFunctionTypeDefault,
                       ),
                     x_coords: zod.array(
                       zod
@@ -8494,7 +8495,7 @@ export const FuelCurve = zod
                     function_type: zod
                       .literal("TIME_SERIES_LINEAR")
                       .default(
-                        fuelCurveValueCurveSixFunctionDataFiveFunctionTypeDefault,
+                        energyInputCurveValueCurveSixFunctionDataFiveFunctionTypeDefault,
                       ),
                     association_id: zod
                       .int()
@@ -8510,7 +8511,7 @@ export const FuelCurve = zod
                     function_type: zod
                       .literal("TIME_SERIES_QUADRATIC")
                       .default(
-                        fuelCurveValueCurveSixFunctionDataSixFunctionTypeDefault,
+                        energyInputCurveValueCurveSixFunctionDataSixFunctionTypeDefault,
                       ),
                     association_id: zod
                       .int()
@@ -8526,7 +8527,7 @@ export const FuelCurve = zod
                     function_type: zod
                       .literal("TIME_SERIES_PIECEWISE_LINEAR")
                       .default(
-                        fuelCurveValueCurveSixFunctionDataSevenFunctionTypeDefault,
+                        energyInputCurveValueCurveSixFunctionDataSevenFunctionTypeDefault,
                       ),
                     association_id: zod
                       .int()
@@ -8542,7 +8543,7 @@ export const FuelCurve = zod
                     function_type: zod
                       .literal("TIME_SERIES_PIECEWISE_STEP")
                       .default(
-                        fuelCurveValueCurveSixFunctionDataEightFunctionTypeDefault,
+                        energyInputCurveValueCurveSixFunctionDataEightFunctionTypeDefault,
                       ),
                     association_id: zod
                       .int()
@@ -8575,16 +8576,16 @@ export const FuelCurve = zod
           ),
       ])
       .describe(
-        "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+        "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
       ),
     variable_cost_type: zod
-      .enum(["FUEL"])
-      .default(fuelCurveVariableCostTypeDefault),
+      .enum(["ENERGY_INPUT"])
+      .default(energyInputCurveVariableCostTypeDefault),
     vom_cost: zod
       .strictObject({
         curve_type: zod
           .literal("INPUT_OUTPUT")
-          .default(fuelCurveVomCostCurveTypeDefault),
+          .default(energyInputCurveVomCostCurveTypeDefault),
         function_data: zod.union([
           zod
             .strictObject({
@@ -8593,7 +8594,9 @@ export const FuelCurve = zod
                 .describe("Units: the wrapped function's output unit."),
               function_type: zod
                 .literal("QUADRATIC")
-                .default(fuelCurveVomCostFunctionDataOneFunctionTypeDefault),
+                .default(
+                  energyInputCurveVomCostFunctionDataOneFunctionTypeDefault,
+                ),
               proportional_term: zod
                 .number()
                 .describe(
@@ -8615,7 +8618,9 @@ export const FuelCurve = zod
                 .describe("Units: the wrapped function's output unit."),
               function_type: zod
                 .literal("LINEAR")
-                .default(fuelCurveVomCostFunctionDataTwoFunctionTypeDefault),
+                .default(
+                  energyInputCurveVomCostFunctionDataTwoFunctionTypeDefault,
+                ),
               proportional_term: zod
                 .number()
                 .describe(
@@ -8629,7 +8634,9 @@ export const FuelCurve = zod
             .strictObject({
               function_type: zod
                 .literal("PIECEWISE_LINEAR")
-                .default(fuelCurveVomCostFunctionDataThreeFunctionTypeDefault),
+                .default(
+                  energyInputCurveVomCostFunctionDataThreeFunctionTypeDefault,
+                ),
               points: zod.array(
                 zod
                   .strictObject({
@@ -8655,24 +8662,41 @@ export const FuelCurve = zod
           .describe("Units: the curve's y-axis unit."),
       })
       .describe(
-        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
       ),
   })
   .describe(
-    "Variable operation cost of a device expressed in fuel consumed, in the fuel quantity `fuel_units` names, together with the price that converts fuel to currency. Wraps a `ValueCurve` in input-output, incremental, or average-rate form, whose y axis is fuel per hour; exactly one of `fuel_cost` and `fuel_cost_time_series` supplies the price.",
+    "Variable operation cost of a device in the energy it takes in, with the price of that energy. Units: x-axis per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu ; y-axis energy_input_units per hour .",
   );
 
-export type FuelCurve = zod.input<typeof FuelCurve>;
-export type FuelCurveOutput = zod.output<typeof FuelCurve>;
+export type EnergyInputCurve = zod.input<typeof EnergyInputCurve>;
+export type EnergyInputCurveOutput = zod.output<typeof EnergyInputCurve>;
 
-export const FuelUnit = zod
-  .enum(["MMBTU", "GJ"])
+export const EnergyInputType = zod
+  .enum(["FUEL", "HEAT"])
   .describe(
-    "Fuel quantity a `FuelCurve` is expressed in: `MMBTU` (million British thermal units) or `GJ` (gigajoules) of heat content.",
+    "What an `EnergyInputCurve` takes in: `FUEL` the device burns, or `HEAT` it receives from outside, such as a steam turbine fed by a heat recovery steam generator.",
   );
 
-export type FuelUnit = zod.input<typeof FuelUnit>;
-export type FuelUnitOutput = zod.output<typeof FuelUnit>;
+export type EnergyInputType = zod.input<typeof EnergyInputType>;
+export type EnergyInputTypeOutput = zod.output<typeof EnergyInputType>;
+
+export const ScalarTimeSeriesReference = zod
+  .strictObject({
+    association_id: zod
+      .int()
+      .describe(
+        "Store-minted id of the time series association whose values supply this value over time. Resolved against the accompanying time series store on read; minted by that store and meaningful only against it, never assigned by a document producer.",
+      ),
+  })
+  .describe("Reference to a stored time series of a scalar value.");
+
+export type ScalarTimeSeriesReference = zod.input<
+  typeof ScalarTimeSeriesReference
+>;
+export type ScalarTimeSeriesReferenceOutput = zod.output<
+  typeof ScalarTimeSeriesReference
+>;
 
 const genericOperationCostOneCostTypeDefault = `THERMAL`;
 const genericOperationCostOneStartUpTwoStartupStagesTypeDefault = `STAGES`;
@@ -8718,10 +8742,10 @@ const genericOperationCostOneVariableOperationCostOneVomCostCurveTypeDefault = `
 const genericOperationCostOneVariableOperationCostOneVomCostFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
 const genericOperationCostOneVariableOperationCostOneVomCostFunctionDataTwoFunctionTypeDefault = `LINEAR`;
 const genericOperationCostOneVariableOperationCostOneVomCostFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
-const genericOperationCostOneVariableOperationCostTwoStartupFuelOfftakeCurveTypeDefault = `INPUT_OUTPUT`;
-const genericOperationCostOneVariableOperationCostTwoStartupFuelOfftakeFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
-const genericOperationCostOneVariableOperationCostTwoStartupFuelOfftakeFunctionDataTwoFunctionTypeDefault = `LINEAR`;
-const genericOperationCostOneVariableOperationCostTwoStartupFuelOfftakeFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
+const genericOperationCostOneVariableOperationCostTwoStartupEnergyInputOfftakeCurveTypeDefault = `INPUT_OUTPUT`;
+const genericOperationCostOneVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
+const genericOperationCostOneVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataTwoFunctionTypeDefault = `LINEAR`;
+const genericOperationCostOneVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
 const genericOperationCostOneVariableOperationCostTwoValueCurveOneCurveTypeDefault = `INPUT_OUTPUT`;
 const genericOperationCostOneVariableOperationCostTwoValueCurveOneFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
 const genericOperationCostOneVariableOperationCostTwoValueCurveOneFunctionDataTwoFunctionTypeDefault = `LINEAR`;
@@ -8759,7 +8783,7 @@ const genericOperationCostOneVariableOperationCostTwoValueCurveSixFunctionDataFi
 const genericOperationCostOneVariableOperationCostTwoValueCurveSixFunctionDataSixFunctionTypeDefault = `TIME_SERIES_QUADRATIC`;
 const genericOperationCostOneVariableOperationCostTwoValueCurveSixFunctionDataSevenFunctionTypeDefault = `TIME_SERIES_PIECEWISE_LINEAR`;
 const genericOperationCostOneVariableOperationCostTwoValueCurveSixFunctionDataEightFunctionTypeDefault = `TIME_SERIES_PIECEWISE_STEP`;
-const genericOperationCostOneVariableOperationCostTwoVariableCostTypeDefault = `FUEL`;
+const genericOperationCostOneVariableOperationCostTwoVariableCostTypeDefault = `ENERGY_INPUT`;
 const genericOperationCostOneVariableOperationCostTwoVomCostCurveTypeDefault = `INPUT_OUTPUT`;
 const genericOperationCostOneVariableOperationCostTwoVomCostFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
 const genericOperationCostOneVariableOperationCostTwoVomCostFunctionDataTwoFunctionTypeDefault = `LINEAR`;
@@ -8892,10 +8916,10 @@ const genericOperationCostThreeVariableOperationCostOneVomCostCurveTypeDefault =
 const genericOperationCostThreeVariableOperationCostOneVomCostFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
 const genericOperationCostThreeVariableOperationCostOneVomCostFunctionDataTwoFunctionTypeDefault = `LINEAR`;
 const genericOperationCostThreeVariableOperationCostOneVomCostFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
-const genericOperationCostThreeVariableOperationCostTwoStartupFuelOfftakeCurveTypeDefault = `INPUT_OUTPUT`;
-const genericOperationCostThreeVariableOperationCostTwoStartupFuelOfftakeFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
-const genericOperationCostThreeVariableOperationCostTwoStartupFuelOfftakeFunctionDataTwoFunctionTypeDefault = `LINEAR`;
-const genericOperationCostThreeVariableOperationCostTwoStartupFuelOfftakeFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
+const genericOperationCostThreeVariableOperationCostTwoStartupEnergyInputOfftakeCurveTypeDefault = `INPUT_OUTPUT`;
+const genericOperationCostThreeVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
+const genericOperationCostThreeVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataTwoFunctionTypeDefault = `LINEAR`;
+const genericOperationCostThreeVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
 const genericOperationCostThreeVariableOperationCostTwoValueCurveOneCurveTypeDefault = `INPUT_OUTPUT`;
 const genericOperationCostThreeVariableOperationCostTwoValueCurveOneFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
 const genericOperationCostThreeVariableOperationCostTwoValueCurveOneFunctionDataTwoFunctionTypeDefault = `LINEAR`;
@@ -8933,7 +8957,7 @@ const genericOperationCostThreeVariableOperationCostTwoValueCurveSixFunctionData
 const genericOperationCostThreeVariableOperationCostTwoValueCurveSixFunctionDataSixFunctionTypeDefault = `TIME_SERIES_QUADRATIC`;
 const genericOperationCostThreeVariableOperationCostTwoValueCurveSixFunctionDataSevenFunctionTypeDefault = `TIME_SERIES_PIECEWISE_LINEAR`;
 const genericOperationCostThreeVariableOperationCostTwoValueCurveSixFunctionDataEightFunctionTypeDefault = `TIME_SERIES_PIECEWISE_STEP`;
-const genericOperationCostThreeVariableOperationCostTwoVariableCostTypeDefault = `FUEL`;
+const genericOperationCostThreeVariableOperationCostTwoVariableCostTypeDefault = `ENERGY_INPUT`;
 const genericOperationCostThreeVariableOperationCostTwoVomCostCurveTypeDefault = `INPUT_OUTPUT`;
 const genericOperationCostThreeVariableOperationCostTwoVomCostFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
 const genericOperationCostThreeVariableOperationCostTwoVomCostFunctionDataTwoFunctionTypeDefault = `LINEAR`;
@@ -9072,7 +9096,7 @@ export const GenericOperationCost = zod
                           .describe("Units: the curve's y-axis unit."),
                       })
                       .describe(
-                        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
                       ),
                     zod
                       .strictObject({
@@ -9786,7 +9810,7 @@ export const GenericOperationCost = zod
                       ),
                   ])
                   .describe(
-                    "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+                    "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
                   ),
                 variable_cost_type: zod
                   .literal("COST")
@@ -9884,7 +9908,7 @@ export const GenericOperationCost = zod
                       .describe("Units: the curve's y-axis unit."),
                   })
                   .describe(
-                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
                   ),
               })
               .describe(
@@ -9892,34 +9916,51 @@ export const GenericOperationCost = zod
               ),
             zod
               .strictObject({
-                fuel_cost: zod
-                  .number()
-                  .nullish()
+                energy_input_cost: zod
+                  .union([
+                    zod.number(),
+                    zod
+                      .strictObject({
+                        association_id: zod
+                          .int()
+                          .describe(
+                            "Store-minted id of the time series association whose values supply this value over time. Resolved against the accompanying time series store on read; minted by that store and meaningful only against it, never assigned by a document producer.",
+                          ),
+                      })
+                      .describe(
+                        "Reference to a stored time series of a scalar value.",
+                      ),
+                  ])
                   .describe(
-                    "Fixed fuel cost in USD per one `fuel_units` of fuel, or null when fuel_cost_time_series names a time-varying one. Exactly one of the two is set; producers and consumers enforce it.",
+                    "Price of the energy input. Units: per energy_input_cost_units .",
                   ),
-                fuel_cost_time_series: zod
-                  .int()
-                  .nullish()
+                energy_input_cost_units: zod
+                  .string()
                   .describe(
-                    "Store-minted id of the fuel-cost time series association, or null when fuel_cost carries a fixed value. Exactly one of the two is set.",
+                    "Unit of `energy_input_cost`, per a unit of the same quantity as `energy_input_units`, such as USD/GJ for an input in MMBtu.",
                   ),
-                fuel_units: zod
-                  .enum(["MMBTU", "GJ"])
+                energy_input_type: zod
+                  .enum(["FUEL", "HEAT"])
+                  .optional()
                   .describe(
-                    "Fuel quantity a `FuelCurve` is expressed in: `MMBTU` (million British thermal units) or `GJ` (gigajoules) of heat content.",
+                    "What an `EnergyInputCurve` takes in: `FUEL` the device burns, or `HEAT` it receives from outside, such as a steam turbine fed by a heat recovery steam generator.",
+                  ),
+                energy_input_units: zod
+                  .string()
+                  .describe(
+                    "Unit of the energy input: heat content or fuel volume.",
                   ),
                 power_units: zod
                   .enum(["COMPONENT_BASE", "NATURAL_UNITS"])
                   .describe(
                     "Unit basis a stored value is expressed in. COMPONENT_BASE: per-unit against a base the component records itself. NATURAL_UNITS: the quantity's own physical unit. No system-wide option: a value per-unitized against a shared base records that base on the component and rides as COMPONENT_BASE. Used in three scopes, each read against its own record rather than a document-wide table: a component's own `power_units` (against that component's `base_power`), a cost payload's own `power_units` (e.g. `CostCurve`, against the owning component's `base_power`), and a time series association's own `unit_system` (governing only that one series).",
                   ),
-                startup_fuel_offtake: zod
+                startup_energy_input_offtake: zod
                   .strictObject({
                     curve_type: zod
                       .literal("INPUT_OUTPUT")
                       .default(
-                        genericOperationCostOneVariableOperationCostTwoStartupFuelOfftakeCurveTypeDefault,
+                        genericOperationCostOneVariableOperationCostTwoStartupEnergyInputOfftakeCurveTypeDefault,
                       ),
                     function_data: zod.union([
                       zod
@@ -9932,7 +9973,7 @@ export const GenericOperationCost = zod
                           function_type: zod
                             .literal("QUADRATIC")
                             .default(
-                              genericOperationCostOneVariableOperationCostTwoStartupFuelOfftakeFunctionDataOneFunctionTypeDefault,
+                              genericOperationCostOneVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataOneFunctionTypeDefault,
                             ),
                           proportional_term: zod
                             .number()
@@ -9958,7 +9999,7 @@ export const GenericOperationCost = zod
                           function_type: zod
                             .literal("LINEAR")
                             .default(
-                              genericOperationCostOneVariableOperationCostTwoStartupFuelOfftakeFunctionDataTwoFunctionTypeDefault,
+                              genericOperationCostOneVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataTwoFunctionTypeDefault,
                             ),
                           proportional_term: zod
                             .number()
@@ -9974,7 +10015,7 @@ export const GenericOperationCost = zod
                           function_type: zod
                             .literal("PIECEWISE_LINEAR")
                             .default(
-                              genericOperationCostOneVariableOperationCostTwoStartupFuelOfftakeFunctionDataThreeFunctionTypeDefault,
+                              genericOperationCostOneVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataThreeFunctionTypeDefault,
                             ),
                           points: zod.array(
                             zod
@@ -10006,7 +10047,7 @@ export const GenericOperationCost = zod
                   })
                   .optional()
                   .describe(
-                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
                   ),
                 value_curve: zod
                   .union([
@@ -10101,7 +10142,7 @@ export const GenericOperationCost = zod
                           .describe("Units: the curve's y-axis unit."),
                       })
                       .describe(
-                        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
                       ),
                     zod
                       .strictObject({
@@ -10815,10 +10856,10 @@ export const GenericOperationCost = zod
                       ),
                   ])
                   .describe(
-                    "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+                    "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
                   ),
                 variable_cost_type: zod
-                  .literal("FUEL")
+                  .literal("ENERGY_INPUT")
                   .default(
                     genericOperationCostOneVariableOperationCostTwoVariableCostTypeDefault,
                   ),
@@ -10913,15 +10954,15 @@ export const GenericOperationCost = zod
                       .describe("Units: the curve's y-axis unit."),
                   })
                   .describe(
-                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
                   ),
               })
               .describe(
-                "Variable operation cost of a device expressed in fuel consumed, in the fuel quantity `fuel_units` names, together with the price that converts fuel to currency. Wraps a `ValueCurve` in input-output, incremental, or average-rate form, whose y axis is fuel per hour; exactly one of `fuel_cost` and `fuel_cost_time_series` supplies the price.",
+                "Variable operation cost of a device in the energy it takes in, with the price of that energy. Units: x-axis per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu ; y-axis energy_input_units per hour .",
               ),
           ])
           .describe(
-            "Variable production cost of a device, selected by `variable_cost_type` between a curve denominated directly in currency (`COST`) and one denominated in fuel with a separate fuel price (`FUEL`).",
+            "Variable production cost of a device, selected by `variable_cost_type` between a curve denominated directly in currency (`COST`) and one denominated in energy input (fuel or heat) with a separate price (`ENERGY_INPUT`).",
           ),
       })
       .describe("Cost representation for thermal generation units"),
@@ -11030,7 +11071,7 @@ export const GenericOperationCost = zod
                       .describe("Units: the curve's y-axis unit."),
                   })
                   .describe(
-                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
                   ),
                 zod
                   .strictObject({
@@ -11744,7 +11785,7 @@ export const GenericOperationCost = zod
                   ),
               ])
               .describe(
-                "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+                "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
               ),
             variable_cost_type: zod
               .literal("COST")
@@ -11838,7 +11879,7 @@ export const GenericOperationCost = zod
                   .describe("Units: the curve's y-axis unit."),
               })
               .describe(
-                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
               ),
           })
           .optional()
@@ -11945,7 +11986,7 @@ export const GenericOperationCost = zod
                       .describe("Units: the curve's y-axis unit."),
                   })
                   .describe(
-                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
                   ),
                 zod
                   .strictObject({
@@ -12659,7 +12700,7 @@ export const GenericOperationCost = zod
                   ),
               ])
               .describe(
-                "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+                "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
               ),
             variable_cost_type: zod
               .literal("COST")
@@ -12753,7 +12794,7 @@ export const GenericOperationCost = zod
                   .describe("Units: the curve's y-axis unit."),
               })
               .describe(
-                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
               ),
           })
           .describe(
@@ -12870,7 +12911,7 @@ export const GenericOperationCost = zod
                           .describe("Units: the curve's y-axis unit."),
                       })
                       .describe(
-                        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
                       ),
                     zod
                       .strictObject({
@@ -13584,7 +13625,7 @@ export const GenericOperationCost = zod
                       ),
                   ])
                   .describe(
-                    "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+                    "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
                   ),
                 variable_cost_type: zod
                   .literal("COST")
@@ -13682,7 +13723,7 @@ export const GenericOperationCost = zod
                       .describe("Units: the curve's y-axis unit."),
                   })
                   .describe(
-                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
                   ),
               })
               .describe(
@@ -13690,34 +13731,51 @@ export const GenericOperationCost = zod
               ),
             zod
               .strictObject({
-                fuel_cost: zod
-                  .number()
-                  .nullish()
+                energy_input_cost: zod
+                  .union([
+                    zod.number(),
+                    zod
+                      .strictObject({
+                        association_id: zod
+                          .int()
+                          .describe(
+                            "Store-minted id of the time series association whose values supply this value over time. Resolved against the accompanying time series store on read; minted by that store and meaningful only against it, never assigned by a document producer.",
+                          ),
+                      })
+                      .describe(
+                        "Reference to a stored time series of a scalar value.",
+                      ),
+                  ])
                   .describe(
-                    "Fixed fuel cost in USD per one `fuel_units` of fuel, or null when fuel_cost_time_series names a time-varying one. Exactly one of the two is set; producers and consumers enforce it.",
+                    "Price of the energy input. Units: per energy_input_cost_units .",
                   ),
-                fuel_cost_time_series: zod
-                  .int()
-                  .nullish()
+                energy_input_cost_units: zod
+                  .string()
                   .describe(
-                    "Store-minted id of the fuel-cost time series association, or null when fuel_cost carries a fixed value. Exactly one of the two is set.",
+                    "Unit of `energy_input_cost`, per a unit of the same quantity as `energy_input_units`, such as USD/GJ for an input in MMBtu.",
                   ),
-                fuel_units: zod
-                  .enum(["MMBTU", "GJ"])
+                energy_input_type: zod
+                  .enum(["FUEL", "HEAT"])
+                  .optional()
                   .describe(
-                    "Fuel quantity a `FuelCurve` is expressed in: `MMBTU` (million British thermal units) or `GJ` (gigajoules) of heat content.",
+                    "What an `EnergyInputCurve` takes in: `FUEL` the device burns, or `HEAT` it receives from outside, such as a steam turbine fed by a heat recovery steam generator.",
+                  ),
+                energy_input_units: zod
+                  .string()
+                  .describe(
+                    "Unit of the energy input: heat content or fuel volume.",
                   ),
                 power_units: zod
                   .enum(["COMPONENT_BASE", "NATURAL_UNITS"])
                   .describe(
                     "Unit basis a stored value is expressed in. COMPONENT_BASE: per-unit against a base the component records itself. NATURAL_UNITS: the quantity's own physical unit. No system-wide option: a value per-unitized against a shared base records that base on the component and rides as COMPONENT_BASE. Used in three scopes, each read against its own record rather than a document-wide table: a component's own `power_units` (against that component's `base_power`), a cost payload's own `power_units` (e.g. `CostCurve`, against the owning component's `base_power`), and a time series association's own `unit_system` (governing only that one series).",
                   ),
-                startup_fuel_offtake: zod
+                startup_energy_input_offtake: zod
                   .strictObject({
                     curve_type: zod
                       .literal("INPUT_OUTPUT")
                       .default(
-                        genericOperationCostThreeVariableOperationCostTwoStartupFuelOfftakeCurveTypeDefault,
+                        genericOperationCostThreeVariableOperationCostTwoStartupEnergyInputOfftakeCurveTypeDefault,
                       ),
                     function_data: zod.union([
                       zod
@@ -13730,7 +13788,7 @@ export const GenericOperationCost = zod
                           function_type: zod
                             .literal("QUADRATIC")
                             .default(
-                              genericOperationCostThreeVariableOperationCostTwoStartupFuelOfftakeFunctionDataOneFunctionTypeDefault,
+                              genericOperationCostThreeVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataOneFunctionTypeDefault,
                             ),
                           proportional_term: zod
                             .number()
@@ -13756,7 +13814,7 @@ export const GenericOperationCost = zod
                           function_type: zod
                             .literal("LINEAR")
                             .default(
-                              genericOperationCostThreeVariableOperationCostTwoStartupFuelOfftakeFunctionDataTwoFunctionTypeDefault,
+                              genericOperationCostThreeVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataTwoFunctionTypeDefault,
                             ),
                           proportional_term: zod
                             .number()
@@ -13772,7 +13830,7 @@ export const GenericOperationCost = zod
                           function_type: zod
                             .literal("PIECEWISE_LINEAR")
                             .default(
-                              genericOperationCostThreeVariableOperationCostTwoStartupFuelOfftakeFunctionDataThreeFunctionTypeDefault,
+                              genericOperationCostThreeVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataThreeFunctionTypeDefault,
                             ),
                           points: zod.array(
                             zod
@@ -13804,7 +13862,7 @@ export const GenericOperationCost = zod
                   })
                   .optional()
                   .describe(
-                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
                   ),
                 value_curve: zod
                   .union([
@@ -13899,7 +13957,7 @@ export const GenericOperationCost = zod
                           .describe("Units: the curve's y-axis unit."),
                       })
                       .describe(
-                        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
                       ),
                     zod
                       .strictObject({
@@ -14613,10 +14671,10 @@ export const GenericOperationCost = zod
                       ),
                   ])
                   .describe(
-                    "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+                    "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
                   ),
                 variable_cost_type: zod
-                  .literal("FUEL")
+                  .literal("ENERGY_INPUT")
                   .default(
                     genericOperationCostThreeVariableOperationCostTwoVariableCostTypeDefault,
                   ),
@@ -14711,15 +14769,15 @@ export const GenericOperationCost = zod
                       .describe("Units: the curve's y-axis unit."),
                   })
                   .describe(
-                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
                   ),
               })
               .describe(
-                "Variable operation cost of a device expressed in fuel consumed, in the fuel quantity `fuel_units` names, together with the price that converts fuel to currency. Wraps a `ValueCurve` in input-output, incremental, or average-rate form, whose y axis is fuel per hour; exactly one of `fuel_cost` and `fuel_cost_time_series` supplies the price.",
+                "Variable operation cost of a device in the energy it takes in, with the price of that energy. Units: x-axis per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu ; y-axis energy_input_units per hour .",
               ),
           ])
           .describe(
-            "Variable production cost of a device, selected by `variable_cost_type` between a curve denominated directly in currency (`COST`) and one denominated in fuel with a separate fuel price (`FUEL`).",
+            "Variable production cost of a device, selected by `variable_cost_type` between a curve denominated directly in currency (`COST`) and one denominated in energy input (fuel or heat) with a separate price (`ENERGY_INPUT`).",
           ),
       })
       .describe("Cost representation for hydro gen units"),
@@ -14776,10 +14834,10 @@ const hydroGenerationCostVariableOperationCostOneVomCostCurveTypeDefault = `INPU
 const hydroGenerationCostVariableOperationCostOneVomCostFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
 const hydroGenerationCostVariableOperationCostOneVomCostFunctionDataTwoFunctionTypeDefault = `LINEAR`;
 const hydroGenerationCostVariableOperationCostOneVomCostFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
-const hydroGenerationCostVariableOperationCostTwoStartupFuelOfftakeCurveTypeDefault = `INPUT_OUTPUT`;
-const hydroGenerationCostVariableOperationCostTwoStartupFuelOfftakeFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
-const hydroGenerationCostVariableOperationCostTwoStartupFuelOfftakeFunctionDataTwoFunctionTypeDefault = `LINEAR`;
-const hydroGenerationCostVariableOperationCostTwoStartupFuelOfftakeFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
+const hydroGenerationCostVariableOperationCostTwoStartupEnergyInputOfftakeCurveTypeDefault = `INPUT_OUTPUT`;
+const hydroGenerationCostVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
+const hydroGenerationCostVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataTwoFunctionTypeDefault = `LINEAR`;
+const hydroGenerationCostVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
 const hydroGenerationCostVariableOperationCostTwoValueCurveOneCurveTypeDefault = `INPUT_OUTPUT`;
 const hydroGenerationCostVariableOperationCostTwoValueCurveOneFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
 const hydroGenerationCostVariableOperationCostTwoValueCurveOneFunctionDataTwoFunctionTypeDefault = `LINEAR`;
@@ -14817,7 +14875,7 @@ const hydroGenerationCostVariableOperationCostTwoValueCurveSixFunctionDataFiveFu
 const hydroGenerationCostVariableOperationCostTwoValueCurveSixFunctionDataSixFunctionTypeDefault = `TIME_SERIES_QUADRATIC`;
 const hydroGenerationCostVariableOperationCostTwoValueCurveSixFunctionDataSevenFunctionTypeDefault = `TIME_SERIES_PIECEWISE_LINEAR`;
 const hydroGenerationCostVariableOperationCostTwoValueCurveSixFunctionDataEightFunctionTypeDefault = `TIME_SERIES_PIECEWISE_STEP`;
-const hydroGenerationCostVariableOperationCostTwoVariableCostTypeDefault = `FUEL`;
+const hydroGenerationCostVariableOperationCostTwoVariableCostTypeDefault = `ENERGY_INPUT`;
 const hydroGenerationCostVariableOperationCostTwoVomCostCurveTypeDefault = `INPUT_OUTPUT`;
 const hydroGenerationCostVariableOperationCostTwoVomCostFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
 const hydroGenerationCostVariableOperationCostTwoVomCostFunctionDataTwoFunctionTypeDefault = `LINEAR`;
@@ -14930,7 +14988,7 @@ export const HydroGenerationCost = zod
                       .describe("Units: the curve's y-axis unit."),
                   })
                   .describe(
-                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
                   ),
                 zod
                   .strictObject({
@@ -15644,7 +15702,7 @@ export const HydroGenerationCost = zod
                   ),
               ])
               .describe(
-                "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+                "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
               ),
             variable_cost_type: zod
               .literal("COST")
@@ -15738,7 +15796,7 @@ export const HydroGenerationCost = zod
                   .describe("Units: the curve's y-axis unit."),
               })
               .describe(
-                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
               ),
           })
           .describe(
@@ -15746,34 +15804,51 @@ export const HydroGenerationCost = zod
           ),
         zod
           .strictObject({
-            fuel_cost: zod
-              .number()
-              .nullish()
+            energy_input_cost: zod
+              .union([
+                zod.number(),
+                zod
+                  .strictObject({
+                    association_id: zod
+                      .int()
+                      .describe(
+                        "Store-minted id of the time series association whose values supply this value over time. Resolved against the accompanying time series store on read; minted by that store and meaningful only against it, never assigned by a document producer.",
+                      ),
+                  })
+                  .describe(
+                    "Reference to a stored time series of a scalar value.",
+                  ),
+              ])
               .describe(
-                "Fixed fuel cost in USD per one `fuel_units` of fuel, or null when fuel_cost_time_series names a time-varying one. Exactly one of the two is set; producers and consumers enforce it.",
+                "Price of the energy input. Units: per energy_input_cost_units .",
               ),
-            fuel_cost_time_series: zod
-              .int()
-              .nullish()
+            energy_input_cost_units: zod
+              .string()
               .describe(
-                "Store-minted id of the fuel-cost time series association, or null when fuel_cost carries a fixed value. Exactly one of the two is set.",
+                "Unit of `energy_input_cost`, per a unit of the same quantity as `energy_input_units`, such as USD/GJ for an input in MMBtu.",
               ),
-            fuel_units: zod
-              .enum(["MMBTU", "GJ"])
+            energy_input_type: zod
+              .enum(["FUEL", "HEAT"])
+              .optional()
               .describe(
-                "Fuel quantity a `FuelCurve` is expressed in: `MMBTU` (million British thermal units) or `GJ` (gigajoules) of heat content.",
+                "What an `EnergyInputCurve` takes in: `FUEL` the device burns, or `HEAT` it receives from outside, such as a steam turbine fed by a heat recovery steam generator.",
+              ),
+            energy_input_units: zod
+              .string()
+              .describe(
+                "Unit of the energy input: heat content or fuel volume.",
               ),
             power_units: zod
               .enum(["COMPONENT_BASE", "NATURAL_UNITS"])
               .describe(
                 "Unit basis a stored value is expressed in. COMPONENT_BASE: per-unit against a base the component records itself. NATURAL_UNITS: the quantity's own physical unit. No system-wide option: a value per-unitized against a shared base records that base on the component and rides as COMPONENT_BASE. Used in three scopes, each read against its own record rather than a document-wide table: a component's own `power_units` (against that component's `base_power`), a cost payload's own `power_units` (e.g. `CostCurve`, against the owning component's `base_power`), and a time series association's own `unit_system` (governing only that one series).",
               ),
-            startup_fuel_offtake: zod
+            startup_energy_input_offtake: zod
               .strictObject({
                 curve_type: zod
                   .literal("INPUT_OUTPUT")
                   .default(
-                    hydroGenerationCostVariableOperationCostTwoStartupFuelOfftakeCurveTypeDefault,
+                    hydroGenerationCostVariableOperationCostTwoStartupEnergyInputOfftakeCurveTypeDefault,
                   ),
                 function_data: zod.union([
                   zod
@@ -15784,7 +15859,7 @@ export const HydroGenerationCost = zod
                       function_type: zod
                         .literal("QUADRATIC")
                         .default(
-                          hydroGenerationCostVariableOperationCostTwoStartupFuelOfftakeFunctionDataOneFunctionTypeDefault,
+                          hydroGenerationCostVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataOneFunctionTypeDefault,
                         ),
                       proportional_term: zod
                         .number()
@@ -15808,7 +15883,7 @@ export const HydroGenerationCost = zod
                       function_type: zod
                         .literal("LINEAR")
                         .default(
-                          hydroGenerationCostVariableOperationCostTwoStartupFuelOfftakeFunctionDataTwoFunctionTypeDefault,
+                          hydroGenerationCostVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataTwoFunctionTypeDefault,
                         ),
                       proportional_term: zod
                         .number()
@@ -15824,7 +15899,7 @@ export const HydroGenerationCost = zod
                       function_type: zod
                         .literal("PIECEWISE_LINEAR")
                         .default(
-                          hydroGenerationCostVariableOperationCostTwoStartupFuelOfftakeFunctionDataThreeFunctionTypeDefault,
+                          hydroGenerationCostVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataThreeFunctionTypeDefault,
                         ),
                       points: zod.array(
                         zod
@@ -15856,7 +15931,7 @@ export const HydroGenerationCost = zod
               })
               .optional()
               .describe(
-                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
               ),
             value_curve: zod
               .union([
@@ -15951,7 +16026,7 @@ export const HydroGenerationCost = zod
                       .describe("Units: the curve's y-axis unit."),
                   })
                   .describe(
-                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
                   ),
                 zod
                   .strictObject({
@@ -16665,10 +16740,10 @@ export const HydroGenerationCost = zod
                   ),
               ])
               .describe(
-                "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+                "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
               ),
             variable_cost_type: zod
-              .literal("FUEL")
+              .literal("ENERGY_INPUT")
               .default(
                 hydroGenerationCostVariableOperationCostTwoVariableCostTypeDefault,
               ),
@@ -16759,15 +16834,15 @@ export const HydroGenerationCost = zod
                   .describe("Units: the curve's y-axis unit."),
               })
               .describe(
-                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
               ),
           })
           .describe(
-            "Variable operation cost of a device expressed in fuel consumed, in the fuel quantity `fuel_units` names, together with the price that converts fuel to currency. Wraps a `ValueCurve` in input-output, incremental, or average-rate form, whose y axis is fuel per hour; exactly one of `fuel_cost` and `fuel_cost_time_series` supplies the price.",
+            "Variable operation cost of a device in the energy it takes in, with the price of that energy. Units: x-axis per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu ; y-axis energy_input_units per hour .",
           ),
       ])
       .describe(
-        "Variable production cost of a device, selected by `variable_cost_type` between a curve denominated directly in currency (`COST`) and one denominated in fuel with a separate fuel price (`FUEL`).",
+        "Variable production cost of a device, selected by `variable_cost_type` between a curve denominated directly in currency (`COST`) and one denominated in energy input (fuel or heat) with a separate price (`ENERGY_INPUT`).",
       ),
   })
   .describe("Cost representation for hydro gen units");
@@ -16833,10 +16908,10 @@ const hydroStorageGenerationCostOneVariableOperationCostOneVomCostCurveTypeDefau
 const hydroStorageGenerationCostOneVariableOperationCostOneVomCostFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
 const hydroStorageGenerationCostOneVariableOperationCostOneVomCostFunctionDataTwoFunctionTypeDefault = `LINEAR`;
 const hydroStorageGenerationCostOneVariableOperationCostOneVomCostFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
-const hydroStorageGenerationCostOneVariableOperationCostTwoStartupFuelOfftakeCurveTypeDefault = `INPUT_OUTPUT`;
-const hydroStorageGenerationCostOneVariableOperationCostTwoStartupFuelOfftakeFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
-const hydroStorageGenerationCostOneVariableOperationCostTwoStartupFuelOfftakeFunctionDataTwoFunctionTypeDefault = `LINEAR`;
-const hydroStorageGenerationCostOneVariableOperationCostTwoStartupFuelOfftakeFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
+const hydroStorageGenerationCostOneVariableOperationCostTwoStartupEnergyInputOfftakeCurveTypeDefault = `INPUT_OUTPUT`;
+const hydroStorageGenerationCostOneVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
+const hydroStorageGenerationCostOneVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataTwoFunctionTypeDefault = `LINEAR`;
+const hydroStorageGenerationCostOneVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
 const hydroStorageGenerationCostOneVariableOperationCostTwoValueCurveOneCurveTypeDefault = `INPUT_OUTPUT`;
 const hydroStorageGenerationCostOneVariableOperationCostTwoValueCurveOneFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
 const hydroStorageGenerationCostOneVariableOperationCostTwoValueCurveOneFunctionDataTwoFunctionTypeDefault = `LINEAR`;
@@ -16874,7 +16949,7 @@ const hydroStorageGenerationCostOneVariableOperationCostTwoValueCurveSixFunction
 const hydroStorageGenerationCostOneVariableOperationCostTwoValueCurveSixFunctionDataSixFunctionTypeDefault = `TIME_SERIES_QUADRATIC`;
 const hydroStorageGenerationCostOneVariableOperationCostTwoValueCurveSixFunctionDataSevenFunctionTypeDefault = `TIME_SERIES_PIECEWISE_LINEAR`;
 const hydroStorageGenerationCostOneVariableOperationCostTwoValueCurveSixFunctionDataEightFunctionTypeDefault = `TIME_SERIES_PIECEWISE_STEP`;
-const hydroStorageGenerationCostOneVariableOperationCostTwoVariableCostTypeDefault = `FUEL`;
+const hydroStorageGenerationCostOneVariableOperationCostTwoVariableCostTypeDefault = `ENERGY_INPUT`;
 const hydroStorageGenerationCostOneVariableOperationCostTwoVomCostCurveTypeDefault = `INPUT_OUTPUT`;
 const hydroStorageGenerationCostOneVariableOperationCostTwoVomCostFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
 const hydroStorageGenerationCostOneVariableOperationCostTwoVomCostFunctionDataTwoFunctionTypeDefault = `LINEAR`;
@@ -17074,7 +17149,7 @@ export const HydroStorageGenerationCost = zod
                           .describe("Units: the curve's y-axis unit."),
                       })
                       .describe(
-                        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
                       ),
                     zod
                       .strictObject({
@@ -17788,7 +17863,7 @@ export const HydroStorageGenerationCost = zod
                       ),
                   ])
                   .describe(
-                    "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+                    "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
                   ),
                 variable_cost_type: zod
                   .literal("COST")
@@ -17886,7 +17961,7 @@ export const HydroStorageGenerationCost = zod
                       .describe("Units: the curve's y-axis unit."),
                   })
                   .describe(
-                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
                   ),
               })
               .describe(
@@ -17894,34 +17969,51 @@ export const HydroStorageGenerationCost = zod
               ),
             zod
               .strictObject({
-                fuel_cost: zod
-                  .number()
-                  .nullish()
+                energy_input_cost: zod
+                  .union([
+                    zod.number(),
+                    zod
+                      .strictObject({
+                        association_id: zod
+                          .int()
+                          .describe(
+                            "Store-minted id of the time series association whose values supply this value over time. Resolved against the accompanying time series store on read; minted by that store and meaningful only against it, never assigned by a document producer.",
+                          ),
+                      })
+                      .describe(
+                        "Reference to a stored time series of a scalar value.",
+                      ),
+                  ])
                   .describe(
-                    "Fixed fuel cost in USD per one `fuel_units` of fuel, or null when fuel_cost_time_series names a time-varying one. Exactly one of the two is set; producers and consumers enforce it.",
+                    "Price of the energy input. Units: per energy_input_cost_units .",
                   ),
-                fuel_cost_time_series: zod
-                  .int()
-                  .nullish()
+                energy_input_cost_units: zod
+                  .string()
                   .describe(
-                    "Store-minted id of the fuel-cost time series association, or null when fuel_cost carries a fixed value. Exactly one of the two is set.",
+                    "Unit of `energy_input_cost`, per a unit of the same quantity as `energy_input_units`, such as USD/GJ for an input in MMBtu.",
                   ),
-                fuel_units: zod
-                  .enum(["MMBTU", "GJ"])
+                energy_input_type: zod
+                  .enum(["FUEL", "HEAT"])
+                  .optional()
                   .describe(
-                    "Fuel quantity a `FuelCurve` is expressed in: `MMBTU` (million British thermal units) or `GJ` (gigajoules) of heat content.",
+                    "What an `EnergyInputCurve` takes in: `FUEL` the device burns, or `HEAT` it receives from outside, such as a steam turbine fed by a heat recovery steam generator.",
+                  ),
+                energy_input_units: zod
+                  .string()
+                  .describe(
+                    "Unit of the energy input: heat content or fuel volume.",
                   ),
                 power_units: zod
                   .enum(["COMPONENT_BASE", "NATURAL_UNITS"])
                   .describe(
                     "Unit basis a stored value is expressed in. COMPONENT_BASE: per-unit against a base the component records itself. NATURAL_UNITS: the quantity's own physical unit. No system-wide option: a value per-unitized against a shared base records that base on the component and rides as COMPONENT_BASE. Used in three scopes, each read against its own record rather than a document-wide table: a component's own `power_units` (against that component's `base_power`), a cost payload's own `power_units` (e.g. `CostCurve`, against the owning component's `base_power`), and a time series association's own `unit_system` (governing only that one series).",
                   ),
-                startup_fuel_offtake: zod
+                startup_energy_input_offtake: zod
                   .strictObject({
                     curve_type: zod
                       .literal("INPUT_OUTPUT")
                       .default(
-                        hydroStorageGenerationCostOneVariableOperationCostTwoStartupFuelOfftakeCurveTypeDefault,
+                        hydroStorageGenerationCostOneVariableOperationCostTwoStartupEnergyInputOfftakeCurveTypeDefault,
                       ),
                     function_data: zod.union([
                       zod
@@ -17934,7 +18026,7 @@ export const HydroStorageGenerationCost = zod
                           function_type: zod
                             .literal("QUADRATIC")
                             .default(
-                              hydroStorageGenerationCostOneVariableOperationCostTwoStartupFuelOfftakeFunctionDataOneFunctionTypeDefault,
+                              hydroStorageGenerationCostOneVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataOneFunctionTypeDefault,
                             ),
                           proportional_term: zod
                             .number()
@@ -17960,7 +18052,7 @@ export const HydroStorageGenerationCost = zod
                           function_type: zod
                             .literal("LINEAR")
                             .default(
-                              hydroStorageGenerationCostOneVariableOperationCostTwoStartupFuelOfftakeFunctionDataTwoFunctionTypeDefault,
+                              hydroStorageGenerationCostOneVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataTwoFunctionTypeDefault,
                             ),
                           proportional_term: zod
                             .number()
@@ -17976,7 +18068,7 @@ export const HydroStorageGenerationCost = zod
                           function_type: zod
                             .literal("PIECEWISE_LINEAR")
                             .default(
-                              hydroStorageGenerationCostOneVariableOperationCostTwoStartupFuelOfftakeFunctionDataThreeFunctionTypeDefault,
+                              hydroStorageGenerationCostOneVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataThreeFunctionTypeDefault,
                             ),
                           points: zod.array(
                             zod
@@ -18008,7 +18100,7 @@ export const HydroStorageGenerationCost = zod
                   })
                   .optional()
                   .describe(
-                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
                   ),
                 value_curve: zod
                   .union([
@@ -18103,7 +18195,7 @@ export const HydroStorageGenerationCost = zod
                           .describe("Units: the curve's y-axis unit."),
                       })
                       .describe(
-                        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
                       ),
                     zod
                       .strictObject({
@@ -18817,10 +18909,10 @@ export const HydroStorageGenerationCost = zod
                       ),
                   ])
                   .describe(
-                    "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+                    "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
                   ),
                 variable_cost_type: zod
-                  .literal("FUEL")
+                  .literal("ENERGY_INPUT")
                   .default(
                     hydroStorageGenerationCostOneVariableOperationCostTwoVariableCostTypeDefault,
                   ),
@@ -18915,15 +19007,15 @@ export const HydroStorageGenerationCost = zod
                       .describe("Units: the curve's y-axis unit."),
                   })
                   .describe(
-                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
                   ),
               })
               .describe(
-                "Variable operation cost of a device expressed in fuel consumed, in the fuel quantity `fuel_units` names, together with the price that converts fuel to currency. Wraps a `ValueCurve` in input-output, incremental, or average-rate form, whose y axis is fuel per hour; exactly one of `fuel_cost` and `fuel_cost_time_series` supplies the price.",
+                "Variable operation cost of a device in the energy it takes in, with the price of that energy. Units: x-axis per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu ; y-axis energy_input_units per hour .",
               ),
           ])
           .describe(
-            "Variable production cost of a device, selected by `variable_cost_type` between a curve denominated directly in currency (`COST`) and one denominated in fuel with a separate fuel price (`FUEL`).",
+            "Variable production cost of a device, selected by `variable_cost_type` between a curve denominated directly in currency (`COST`) and one denominated in energy input (fuel or heat) with a separate price (`ENERGY_INPUT`).",
           ),
       })
       .describe("Cost representation for hydro gen units"),
@@ -19032,7 +19124,7 @@ export const HydroStorageGenerationCost = zod
                       .describe("Units: the curve's y-axis unit."),
                   })
                   .describe(
-                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
                   ),
                 zod
                   .strictObject({
@@ -19746,7 +19838,7 @@ export const HydroStorageGenerationCost = zod
                   ),
               ])
               .describe(
-                "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+                "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
               ),
             variable_cost_type: zod
               .literal("COST")
@@ -19840,7 +19932,7 @@ export const HydroStorageGenerationCost = zod
                   .describe("Units: the curve's y-axis unit."),
               })
               .describe(
-                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
               ),
           })
           .optional()
@@ -19947,7 +20039,7 @@ export const HydroStorageGenerationCost = zod
                       .describe("Units: the curve's y-axis unit."),
                   })
                   .describe(
-                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
                   ),
                 zod
                   .strictObject({
@@ -20661,7 +20753,7 @@ export const HydroStorageGenerationCost = zod
                   ),
               ])
               .describe(
-                "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+                "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
               ),
             variable_cost_type: zod
               .literal("COST")
@@ -20755,7 +20847,7 @@ export const HydroStorageGenerationCost = zod
                   .describe("Units: the curve's y-axis unit."),
               })
               .describe(
-                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
               ),
           })
           .optional()
@@ -20977,7 +21069,7 @@ export const ImportExportCost = zod
                   .describe("Units: the curve's y-axis unit."),
               })
               .describe(
-                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
               ),
             zod
               .strictObject({
@@ -21687,7 +21779,7 @@ export const ImportExportCost = zod
               ),
           ])
           .describe(
-            "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+            "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
           ),
         variable_cost_type: zod
           .literal("COST")
@@ -21779,7 +21871,7 @@ export const ImportExportCost = zod
               .describe("Units: the curve's y-axis unit."),
           })
           .describe(
-            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
           ),
       })
       .optional()
@@ -21882,7 +21974,7 @@ export const ImportExportCost = zod
                   .describe("Units: the curve's y-axis unit."),
               })
               .describe(
-                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
               ),
             zod
               .strictObject({
@@ -22592,7 +22684,7 @@ export const ImportExportCost = zod
               ),
           ])
           .describe(
-            "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+            "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
           ),
         variable_cost_type: zod
           .literal("COST")
@@ -22684,7 +22776,7 @@ export const ImportExportCost = zod
               .describe("Units: the curve's y-axis unit."),
           })
           .describe(
-            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
           ),
       })
       .optional()
@@ -22895,7 +22987,7 @@ export const ImportExportTimeSeriesCost = zod
                   .describe("Units: the curve's y-axis unit."),
               })
               .describe(
-                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
               ),
             zod
               .strictObject({
@@ -23605,7 +23697,7 @@ export const ImportExportTimeSeriesCost = zod
               ),
           ])
           .describe(
-            "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+            "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
           ),
         variable_cost_type: zod
           .literal("COST")
@@ -23699,7 +23791,7 @@ export const ImportExportTimeSeriesCost = zod
               .describe("Units: the curve's y-axis unit."),
           })
           .describe(
-            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
           ),
       })
       .describe(
@@ -23801,7 +23893,7 @@ export const ImportExportTimeSeriesCost = zod
                   .describe("Units: the curve's y-axis unit."),
               })
               .describe(
-                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
               ),
             zod
               .strictObject({
@@ -24511,7 +24603,7 @@ export const ImportExportTimeSeriesCost = zod
               ),
           ])
           .describe(
-            "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+            "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
           ),
         variable_cost_type: zod
           .literal("COST")
@@ -24605,7 +24697,7 @@ export const ImportExportTimeSeriesCost = zod
               .describe("Units: the curve's y-axis unit."),
           })
           .describe(
-            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
           ),
       })
       .describe(
@@ -24771,7 +24863,7 @@ export const InputOutputCurve = zod
       .describe("Units: the curve's y-axis unit."),
   })
   .describe(
-    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
   );
 
 export type InputOutputCurve = zod.input<typeof InputOutputCurve>;
@@ -24920,7 +25012,7 @@ export const LoadCost = zod
                   .describe("Units: the curve's y-axis unit."),
               })
               .describe(
-                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
               ),
             zod
               .strictObject({
@@ -25630,7 +25722,7 @@ export const LoadCost = zod
               ),
           ])
           .describe(
-            "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+            "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
           ),
         variable_cost_type: zod
           .literal("COST")
@@ -25720,7 +25812,7 @@ export const LoadCost = zod
               .describe("Units: the curve's y-axis unit."),
           })
           .describe(
-            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
           ),
       })
       .describe(
@@ -25767,6 +25859,181 @@ export const LoadZone = zod
 
 export type LoadZone = zod.input<typeof LoadZone>;
 export type LoadZoneOutput = zod.output<typeof LoadZone>;
+
+const heatLossCurveValueCurveOneCurveTypeDefault = `INPUT_OUTPUT`;
+const heatLossCurveValueCurveOneFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
+const heatLossCurveValueCurveOneFunctionDataTwoFunctionTypeDefault = `LINEAR`;
+const heatLossCurveValueCurveOneFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
+const heatLossCurveValueCurveTwoCurveTypeDefault = `INCREMENTAL`;
+const heatLossCurveValueCurveTwoFunctionDataOneFunctionTypeDefault = `LINEAR`;
+const heatLossCurveValueCurveTwoFunctionDataTwoFunctionTypeDefault = `PIECEWISE_STEP`;
+export const HeatLossCurve = zod
+  .strictObject({
+    power_units: zod
+      .enum(["COMPONENT_BASE", "NATURAL_UNITS"])
+      .describe(
+        "Unit basis a stored value is expressed in. COMPONENT_BASE: per-unit against a base the component records itself. NATURAL_UNITS: the quantity's own physical unit. No system-wide option: a value per-unitized against a shared base records that base on the component and rides as COMPONENT_BASE. Used in three scopes, each read against its own record rather than a document-wide table: a component's own `power_units` (against that component's `base_power`), a cost payload's own `power_units` (e.g. `CostCurve`, against the owning component's `base_power`), and a time series association's own `unit_system` (governing only that one series).",
+      ),
+    energy_input_units: zod.string().describe("Unit of the lost heat."),
+    value_curve: zod
+      .union([
+        zod
+          .strictObject({
+            curve_type: zod
+              .literal("INPUT_OUTPUT")
+              .default(heatLossCurveValueCurveOneCurveTypeDefault),
+            function_data: zod.union([
+              zod
+                .strictObject({
+                  constant_term: zod
+                    .number()
+                    .describe("Units: the wrapped function's output unit."),
+                  function_type: zod
+                    .literal("QUADRATIC")
+                    .default(
+                      heatLossCurveValueCurveOneFunctionDataOneFunctionTypeDefault,
+                    ),
+                  proportional_term: zod
+                    .number()
+                    .describe(
+                      "Units: the wrapped function's output unit per unit of its input.",
+                    ),
+                  quadratic_term: zod
+                    .number()
+                    .describe(
+                      "Units: the wrapped function's output unit per unit of its input squared.",
+                    ),
+                })
+                .describe(
+                  "Data for a quadratic function `f(x) = quadratic_term * x^2 + proportional_term * x + constant_term`. A non-negative `quadratic_term` makes the function convex.",
+                ),
+              zod
+                .strictObject({
+                  constant_term: zod
+                    .number()
+                    .describe("Units: the wrapped function's output unit."),
+                  function_type: zod
+                    .literal("LINEAR")
+                    .default(
+                      heatLossCurveValueCurveOneFunctionDataTwoFunctionTypeDefault,
+                    ),
+                  proportional_term: zod
+                    .number()
+                    .describe(
+                      "Units: the wrapped function's output unit per unit of its input.",
+                    ),
+                })
+                .describe(
+                  "Data for a linear function `f(x) = proportional_term * x + constant_term`.",
+                ),
+              zod
+                .strictObject({
+                  function_type: zod
+                    .literal("PIECEWISE_LINEAR")
+                    .default(
+                      heatLossCurveValueCurveOneFunctionDataThreeFunctionTypeDefault,
+                    ),
+                  points: zod.array(
+                    zod
+                      .strictObject({
+                        x: zod
+                          .number()
+                          .describe(
+                            "Units: the wrapped function's input unit.",
+                          ),
+                        y: zod
+                          .number()
+                          .describe(
+                            "Units: the wrapped function's output unit.",
+                          ),
+                      })
+                      .describe(
+                        "A single point, given as its `x` and `y` coordinates.",
+                      ),
+                  ),
+                })
+                .describe(
+                  "Data for a piecewise linear function defined by (x, y) points and interpolated linearly between consecutive ones. The y values are absolute values at each x, not per-segment slopes; use `PiecewiseStepData` when the data gives per-segment rates. Points run in ascending x order, and two of them define one segment.",
+                ),
+            ]),
+            input_at_zero: zod
+              .number()
+              .optional()
+              .describe("Units: the curve's y-axis unit."),
+          })
+          .describe(
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+          ),
+        zod
+          .strictObject({
+            curve_type: zod
+              .literal("INCREMENTAL")
+              .default(heatLossCurveValueCurveTwoCurveTypeDefault),
+            function_data: zod.union([
+              zod
+                .strictObject({
+                  constant_term: zod
+                    .number()
+                    .describe("Units: the wrapped function's output unit."),
+                  function_type: zod
+                    .literal("LINEAR")
+                    .default(
+                      heatLossCurveValueCurveTwoFunctionDataOneFunctionTypeDefault,
+                    ),
+                  proportional_term: zod
+                    .number()
+                    .describe(
+                      "Units: the wrapped function's output unit per unit of its input.",
+                    ),
+                })
+                .describe(
+                  "Data for a linear function `f(x) = proportional_term * x + constant_term`.",
+                ),
+              zod
+                .strictObject({
+                  function_type: zod
+                    .literal("PIECEWISE_STEP")
+                    .default(
+                      heatLossCurveValueCurveTwoFunctionDataTwoFunctionTypeDefault,
+                    ),
+                  x_coords: zod.array(
+                    zod
+                      .number()
+                      .describe("Units: the wrapped function's input unit."),
+                  ),
+                  y_coords: zod.array(
+                    zod
+                      .number()
+                      .describe("Units: the wrapped function's output unit."),
+                  ),
+                })
+                .describe(
+                  "Data for a step function, constant on each segment, defined by the x coordinates of the segment endpoints and one y value per segment. The y values are per-segment rates, not absolute values; use `PiecewiseLinearData` when the data gives a value at each point. `x_coords` ascends and holds at least two entries, and `y_coords` holds exactly one fewer.",
+                ),
+            ]),
+            initial_input: zod
+              .number()
+              .optional()
+              .describe("Units: the curve's y-axis unit."),
+            input_at_zero: zod
+              .number()
+              .optional()
+              .describe("Units: the curve's y-axis unit."),
+          })
+          .describe(
+            "A curve whose y values are the marginal rate `f'(x)` at production level `x` — the native form for market bid stacks and incremental heat rate data. `initial_input` records the total input at the minimum production point, anchoring the absolute level and enabling conversion to an `InputOutputCurve`. Use `InputOutputCurve` when the data gives total cost at each output level.",
+          ),
+      ])
+      .describe(
+        "The shape of a loss curve, selected by `curve_type`. `INPUT_OUTPUT` gives the total loss at each flow level -- a constant loss plus a proportional loss rate, in MW of loss per MW of flow. `INCREMENTAL` gives the marginal loss rate instead, the form a piecewise model uses to give different proportional losses on different flow segments. Individual loss fields accept narrower sets of shapes than this union admits; the consuming data layer enforces that, not this schema.",
+      ),
+  })
+  .describe(
+    "Heat a device loses as a function of its power output; the heat counterpart of `LossCurve`. Units: x-axis per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu ; y-axis energy_input_units per hour .",
+  );
+
+export type HeatLossCurve = zod.input<typeof HeatLossCurve>;
+export type HeatLossCurveOutput = zod.output<typeof HeatLossCurve>;
 
 const lossCurveValueCurveOneCurveTypeDefault = `INPUT_OUTPUT`;
 const lossCurveValueCurveOneFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
@@ -25869,7 +26136,7 @@ export const LossCurve = zod
               .describe("Units: the curve's y-axis unit."),
           })
           .describe(
-            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
           ),
         zod
           .strictObject({
@@ -26026,7 +26293,7 @@ export const LossValueCurve = zod
           .describe("Units: the curve's y-axis unit."),
       })
       .describe(
-        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
       ),
     zod
       .strictObject({
@@ -26648,7 +26915,7 @@ export const MarketBidTimeSeriesCost = zod
                   .describe("Units: the curve's y-axis unit."),
               })
               .describe(
-                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
               ),
             zod
               .strictObject({
@@ -27358,7 +27625,7 @@ export const MarketBidTimeSeriesCost = zod
               ),
           ])
           .describe(
-            "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+            "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
           ),
         variable_cost_type: zod
           .literal("COST")
@@ -27452,7 +27719,7 @@ export const MarketBidTimeSeriesCost = zod
               .describe("Units: the curve's y-axis unit."),
           })
           .describe(
-            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
           ),
       })
       .describe(
@@ -27554,7 +27821,7 @@ export const MarketBidTimeSeriesCost = zod
                   .describe("Units: the curve's y-axis unit."),
               })
               .describe(
-                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
               ),
             zod
               .strictObject({
@@ -28264,7 +28531,7 @@ export const MarketBidTimeSeriesCost = zod
               ),
           ])
           .describe(
-            "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+            "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
           ),
         variable_cost_type: zod
           .literal("COST")
@@ -28358,7 +28625,7 @@ export const MarketBidTimeSeriesCost = zod
               .describe("Units: the curve's y-axis unit."),
           })
           .describe(
-            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
           ),
       })
       .describe(
@@ -28478,10 +28745,10 @@ const productionVariableCostCurveOneVomCostCurveTypeDefault = `INPUT_OUTPUT`;
 const productionVariableCostCurveOneVomCostFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
 const productionVariableCostCurveOneVomCostFunctionDataTwoFunctionTypeDefault = `LINEAR`;
 const productionVariableCostCurveOneVomCostFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
-const productionVariableCostCurveTwoStartupFuelOfftakeCurveTypeDefault = `INPUT_OUTPUT`;
-const productionVariableCostCurveTwoStartupFuelOfftakeFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
-const productionVariableCostCurveTwoStartupFuelOfftakeFunctionDataTwoFunctionTypeDefault = `LINEAR`;
-const productionVariableCostCurveTwoStartupFuelOfftakeFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
+const productionVariableCostCurveTwoStartupEnergyInputOfftakeCurveTypeDefault = `INPUT_OUTPUT`;
+const productionVariableCostCurveTwoStartupEnergyInputOfftakeFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
+const productionVariableCostCurveTwoStartupEnergyInputOfftakeFunctionDataTwoFunctionTypeDefault = `LINEAR`;
+const productionVariableCostCurveTwoStartupEnergyInputOfftakeFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
 const productionVariableCostCurveTwoValueCurveOneCurveTypeDefault = `INPUT_OUTPUT`;
 const productionVariableCostCurveTwoValueCurveOneFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
 const productionVariableCostCurveTwoValueCurveOneFunctionDataTwoFunctionTypeDefault = `LINEAR`;
@@ -28519,7 +28786,7 @@ const productionVariableCostCurveTwoValueCurveSixFunctionDataFiveFunctionTypeDef
 const productionVariableCostCurveTwoValueCurveSixFunctionDataSixFunctionTypeDefault = `TIME_SERIES_QUADRATIC`;
 const productionVariableCostCurveTwoValueCurveSixFunctionDataSevenFunctionTypeDefault = `TIME_SERIES_PIECEWISE_LINEAR`;
 const productionVariableCostCurveTwoValueCurveSixFunctionDataEightFunctionTypeDefault = `TIME_SERIES_PIECEWISE_STEP`;
-const productionVariableCostCurveTwoVariableCostTypeDefault = `FUEL`;
+const productionVariableCostCurveTwoVariableCostTypeDefault = `ENERGY_INPUT`;
 const productionVariableCostCurveTwoVomCostCurveTypeDefault = `INPUT_OUTPUT`;
 const productionVariableCostCurveTwoVomCostFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
 const productionVariableCostCurveTwoVomCostFunctionDataTwoFunctionTypeDefault = `LINEAR`;
@@ -28622,7 +28889,7 @@ export const ProductionVariableCostCurve = zod
                   .describe("Units: the curve's y-axis unit."),
               })
               .describe(
-                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
               ),
             zod
               .strictObject({
@@ -29332,7 +29599,7 @@ export const ProductionVariableCostCurve = zod
               ),
           ])
           .describe(
-            "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+            "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
           ),
         variable_cost_type: zod
           .literal("COST")
@@ -29422,7 +29689,7 @@ export const ProductionVariableCostCurve = zod
               .describe("Units: the curve's y-axis unit."),
           })
           .describe(
-            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
           ),
       })
       .describe(
@@ -29430,34 +29697,47 @@ export const ProductionVariableCostCurve = zod
       ),
     zod
       .strictObject({
-        fuel_cost: zod
-          .number()
-          .nullish()
+        energy_input_cost: zod
+          .union([
+            zod.number(),
+            zod
+              .strictObject({
+                association_id: zod
+                  .int()
+                  .describe(
+                    "Store-minted id of the time series association whose values supply this value over time. Resolved against the accompanying time series store on read; minted by that store and meaningful only against it, never assigned by a document producer.",
+                  ),
+              })
+              .describe("Reference to a stored time series of a scalar value."),
+          ])
           .describe(
-            "Fixed fuel cost in USD per one `fuel_units` of fuel, or null when fuel_cost_time_series names a time-varying one. Exactly one of the two is set; producers and consumers enforce it.",
+            "Price of the energy input. Units: per energy_input_cost_units .",
           ),
-        fuel_cost_time_series: zod
-          .int()
-          .nullish()
+        energy_input_cost_units: zod
+          .string()
           .describe(
-            "Store-minted id of the fuel-cost time series association, or null when fuel_cost carries a fixed value. Exactly one of the two is set.",
+            "Unit of `energy_input_cost`, per a unit of the same quantity as `energy_input_units`, such as USD/GJ for an input in MMBtu.",
           ),
-        fuel_units: zod
-          .enum(["MMBTU", "GJ"])
+        energy_input_type: zod
+          .enum(["FUEL", "HEAT"])
+          .optional()
           .describe(
-            "Fuel quantity a `FuelCurve` is expressed in: `MMBTU` (million British thermal units) or `GJ` (gigajoules) of heat content.",
+            "What an `EnergyInputCurve` takes in: `FUEL` the device burns, or `HEAT` it receives from outside, such as a steam turbine fed by a heat recovery steam generator.",
           ),
+        energy_input_units: zod
+          .string()
+          .describe("Unit of the energy input: heat content or fuel volume."),
         power_units: zod
           .enum(["COMPONENT_BASE", "NATURAL_UNITS"])
           .describe(
             "Unit basis a stored value is expressed in. COMPONENT_BASE: per-unit against a base the component records itself. NATURAL_UNITS: the quantity's own physical unit. No system-wide option: a value per-unitized against a shared base records that base on the component and rides as COMPONENT_BASE. Used in three scopes, each read against its own record rather than a document-wide table: a component's own `power_units` (against that component's `base_power`), a cost payload's own `power_units` (e.g. `CostCurve`, against the owning component's `base_power`), and a time series association's own `unit_system` (governing only that one series).",
           ),
-        startup_fuel_offtake: zod
+        startup_energy_input_offtake: zod
           .strictObject({
             curve_type: zod
               .literal("INPUT_OUTPUT")
               .default(
-                productionVariableCostCurveTwoStartupFuelOfftakeCurveTypeDefault,
+                productionVariableCostCurveTwoStartupEnergyInputOfftakeCurveTypeDefault,
               ),
             function_data: zod.union([
               zod
@@ -29468,7 +29748,7 @@ export const ProductionVariableCostCurve = zod
                   function_type: zod
                     .literal("QUADRATIC")
                     .default(
-                      productionVariableCostCurveTwoStartupFuelOfftakeFunctionDataOneFunctionTypeDefault,
+                      productionVariableCostCurveTwoStartupEnergyInputOfftakeFunctionDataOneFunctionTypeDefault,
                     ),
                   proportional_term: zod
                     .number()
@@ -29492,7 +29772,7 @@ export const ProductionVariableCostCurve = zod
                   function_type: zod
                     .literal("LINEAR")
                     .default(
-                      productionVariableCostCurveTwoStartupFuelOfftakeFunctionDataTwoFunctionTypeDefault,
+                      productionVariableCostCurveTwoStartupEnergyInputOfftakeFunctionDataTwoFunctionTypeDefault,
                     ),
                   proportional_term: zod
                     .number()
@@ -29508,7 +29788,7 @@ export const ProductionVariableCostCurve = zod
                   function_type: zod
                     .literal("PIECEWISE_LINEAR")
                     .default(
-                      productionVariableCostCurveTwoStartupFuelOfftakeFunctionDataThreeFunctionTypeDefault,
+                      productionVariableCostCurveTwoStartupEnergyInputOfftakeFunctionDataThreeFunctionTypeDefault,
                     ),
                   points: zod.array(
                     zod
@@ -29540,7 +29820,7 @@ export const ProductionVariableCostCurve = zod
           })
           .optional()
           .describe(
-            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
           ),
         value_curve: zod
           .union([
@@ -29631,7 +29911,7 @@ export const ProductionVariableCostCurve = zod
                   .describe("Units: the curve's y-axis unit."),
               })
               .describe(
-                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
               ),
             zod
               .strictObject({
@@ -30341,10 +30621,10 @@ export const ProductionVariableCostCurve = zod
               ),
           ])
           .describe(
-            "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+            "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
           ),
         variable_cost_type: zod
-          .literal("FUEL")
+          .literal("ENERGY_INPUT")
           .default(productionVariableCostCurveTwoVariableCostTypeDefault),
         vom_cost: zod
           .strictObject({
@@ -30431,15 +30711,15 @@ export const ProductionVariableCostCurve = zod
               .describe("Units: the curve's y-axis unit."),
           })
           .describe(
-            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
           ),
       })
       .describe(
-        "Variable operation cost of a device expressed in fuel consumed, in the fuel quantity `fuel_units` names, together with the price that converts fuel to currency. Wraps a `ValueCurve` in input-output, incremental, or average-rate form, whose y axis is fuel per hour; exactly one of `fuel_cost` and `fuel_cost_time_series` supplies the price.",
+        "Variable operation cost of a device in the energy it takes in, with the price of that energy. Units: x-axis per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu ; y-axis energy_input_units per hour .",
       ),
   ])
   .describe(
-    "Variable production cost of a device, selected by `variable_cost_type` between a curve denominated directly in currency (`COST`) and one denominated in fuel with a separate fuel price (`FUEL`).",
+    "Variable production cost of a device, selected by `variable_cost_type` between a curve denominated directly in currency (`COST`) and one denominated in energy input (fuel or heat) with a separate price (`ENERGY_INPUT`).",
   );
 
 export type ProductionVariableCostCurve = zod.input<
@@ -30635,7 +30915,7 @@ export const RenewableGenerationCost = zod
                   .describe("Units: the curve's y-axis unit."),
               })
               .describe(
-                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
               ),
             zod
               .strictObject({
@@ -31345,7 +31625,7 @@ export const RenewableGenerationCost = zod
               ),
           ])
           .describe(
-            "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+            "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
           ),
         variable_cost_type: zod
           .literal("COST")
@@ -31439,7 +31719,7 @@ export const RenewableGenerationCost = zod
               .describe("Units: the curve's y-axis unit."),
           })
           .describe(
-            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
           ),
       })
       .optional()
@@ -31542,7 +31822,7 @@ export const RenewableGenerationCost = zod
                   .describe("Units: the curve's y-axis unit."),
               })
               .describe(
-                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
               ),
             zod
               .strictObject({
@@ -32252,7 +32532,7 @@ export const RenewableGenerationCost = zod
               ),
           ])
           .describe(
-            "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+            "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
           ),
         variable_cost_type: zod
           .literal("COST")
@@ -32346,7 +32626,7 @@ export const RenewableGenerationCost = zod
               .describe("Units: the curve's y-axis unit."),
           })
           .describe(
-            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
           ),
       })
       .describe(
@@ -32583,7 +32863,7 @@ export const StorageCost = zod
                   .describe("Units: the curve's y-axis unit."),
               })
               .describe(
-                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
               ),
             zod
               .strictObject({
@@ -33293,7 +33573,7 @@ export const StorageCost = zod
               ),
           ])
           .describe(
-            "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+            "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
           ),
         variable_cost_type: zod
           .literal("COST")
@@ -33383,7 +33663,7 @@ export const StorageCost = zod
               .describe("Units: the curve's y-axis unit."),
           })
           .describe(
-            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
           ),
       })
       .optional()
@@ -33486,7 +33766,7 @@ export const StorageCost = zod
                   .describe("Units: the curve's y-axis unit."),
               })
               .describe(
-                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
               ),
             zod
               .strictObject({
@@ -34196,7 +34476,7 @@ export const StorageCost = zod
               ),
           ])
           .describe(
-            "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+            "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
           ),
         variable_cost_type: zod
           .literal("COST")
@@ -34286,7 +34566,7 @@ export const StorageCost = zod
               .describe("Units: the curve's y-axis unit."),
           })
           .describe(
-            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+            "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
           ),
       })
       .optional()
@@ -34423,10 +34703,10 @@ const thermalGenerationCostVariableOperationCostOneVomCostCurveTypeDefault = `IN
 const thermalGenerationCostVariableOperationCostOneVomCostFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
 const thermalGenerationCostVariableOperationCostOneVomCostFunctionDataTwoFunctionTypeDefault = `LINEAR`;
 const thermalGenerationCostVariableOperationCostOneVomCostFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
-const thermalGenerationCostVariableOperationCostTwoStartupFuelOfftakeCurveTypeDefault = `INPUT_OUTPUT`;
-const thermalGenerationCostVariableOperationCostTwoStartupFuelOfftakeFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
-const thermalGenerationCostVariableOperationCostTwoStartupFuelOfftakeFunctionDataTwoFunctionTypeDefault = `LINEAR`;
-const thermalGenerationCostVariableOperationCostTwoStartupFuelOfftakeFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
+const thermalGenerationCostVariableOperationCostTwoStartupEnergyInputOfftakeCurveTypeDefault = `INPUT_OUTPUT`;
+const thermalGenerationCostVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
+const thermalGenerationCostVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataTwoFunctionTypeDefault = `LINEAR`;
+const thermalGenerationCostVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataThreeFunctionTypeDefault = `PIECEWISE_LINEAR`;
 const thermalGenerationCostVariableOperationCostTwoValueCurveOneCurveTypeDefault = `INPUT_OUTPUT`;
 const thermalGenerationCostVariableOperationCostTwoValueCurveOneFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
 const thermalGenerationCostVariableOperationCostTwoValueCurveOneFunctionDataTwoFunctionTypeDefault = `LINEAR`;
@@ -34464,7 +34744,7 @@ const thermalGenerationCostVariableOperationCostTwoValueCurveSixFunctionDataFive
 const thermalGenerationCostVariableOperationCostTwoValueCurveSixFunctionDataSixFunctionTypeDefault = `TIME_SERIES_QUADRATIC`;
 const thermalGenerationCostVariableOperationCostTwoValueCurveSixFunctionDataSevenFunctionTypeDefault = `TIME_SERIES_PIECEWISE_LINEAR`;
 const thermalGenerationCostVariableOperationCostTwoValueCurveSixFunctionDataEightFunctionTypeDefault = `TIME_SERIES_PIECEWISE_STEP`;
-const thermalGenerationCostVariableOperationCostTwoVariableCostTypeDefault = `FUEL`;
+const thermalGenerationCostVariableOperationCostTwoVariableCostTypeDefault = `ENERGY_INPUT`;
 const thermalGenerationCostVariableOperationCostTwoVomCostCurveTypeDefault = `INPUT_OUTPUT`;
 const thermalGenerationCostVariableOperationCostTwoVomCostFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
 const thermalGenerationCostVariableOperationCostTwoVomCostFunctionDataTwoFunctionTypeDefault = `LINEAR`;
@@ -34599,7 +34879,7 @@ export const ThermalGenerationCost = zod
                       .describe("Units: the curve's y-axis unit."),
                   })
                   .describe(
-                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
                   ),
                 zod
                   .strictObject({
@@ -35313,7 +35593,7 @@ export const ThermalGenerationCost = zod
                   ),
               ])
               .describe(
-                "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+                "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
               ),
             variable_cost_type: zod
               .literal("COST")
@@ -35407,7 +35687,7 @@ export const ThermalGenerationCost = zod
                   .describe("Units: the curve's y-axis unit."),
               })
               .describe(
-                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
               ),
           })
           .describe(
@@ -35415,34 +35695,51 @@ export const ThermalGenerationCost = zod
           ),
         zod
           .strictObject({
-            fuel_cost: zod
-              .number()
-              .nullish()
+            energy_input_cost: zod
+              .union([
+                zod.number(),
+                zod
+                  .strictObject({
+                    association_id: zod
+                      .int()
+                      .describe(
+                        "Store-minted id of the time series association whose values supply this value over time. Resolved against the accompanying time series store on read; minted by that store and meaningful only against it, never assigned by a document producer.",
+                      ),
+                  })
+                  .describe(
+                    "Reference to a stored time series of a scalar value.",
+                  ),
+              ])
               .describe(
-                "Fixed fuel cost in USD per one `fuel_units` of fuel, or null when fuel_cost_time_series names a time-varying one. Exactly one of the two is set; producers and consumers enforce it.",
+                "Price of the energy input. Units: per energy_input_cost_units .",
               ),
-            fuel_cost_time_series: zod
-              .int()
-              .nullish()
+            energy_input_cost_units: zod
+              .string()
               .describe(
-                "Store-minted id of the fuel-cost time series association, or null when fuel_cost carries a fixed value. Exactly one of the two is set.",
+                "Unit of `energy_input_cost`, per a unit of the same quantity as `energy_input_units`, such as USD/GJ for an input in MMBtu.",
               ),
-            fuel_units: zod
-              .enum(["MMBTU", "GJ"])
+            energy_input_type: zod
+              .enum(["FUEL", "HEAT"])
+              .optional()
               .describe(
-                "Fuel quantity a `FuelCurve` is expressed in: `MMBTU` (million British thermal units) or `GJ` (gigajoules) of heat content.",
+                "What an `EnergyInputCurve` takes in: `FUEL` the device burns, or `HEAT` it receives from outside, such as a steam turbine fed by a heat recovery steam generator.",
+              ),
+            energy_input_units: zod
+              .string()
+              .describe(
+                "Unit of the energy input: heat content or fuel volume.",
               ),
             power_units: zod
               .enum(["COMPONENT_BASE", "NATURAL_UNITS"])
               .describe(
                 "Unit basis a stored value is expressed in. COMPONENT_BASE: per-unit against a base the component records itself. NATURAL_UNITS: the quantity's own physical unit. No system-wide option: a value per-unitized against a shared base records that base on the component and rides as COMPONENT_BASE. Used in three scopes, each read against its own record rather than a document-wide table: a component's own `power_units` (against that component's `base_power`), a cost payload's own `power_units` (e.g. `CostCurve`, against the owning component's `base_power`), and a time series association's own `unit_system` (governing only that one series).",
               ),
-            startup_fuel_offtake: zod
+            startup_energy_input_offtake: zod
               .strictObject({
                 curve_type: zod
                   .literal("INPUT_OUTPUT")
                   .default(
-                    thermalGenerationCostVariableOperationCostTwoStartupFuelOfftakeCurveTypeDefault,
+                    thermalGenerationCostVariableOperationCostTwoStartupEnergyInputOfftakeCurveTypeDefault,
                   ),
                 function_data: zod.union([
                   zod
@@ -35453,7 +35750,7 @@ export const ThermalGenerationCost = zod
                       function_type: zod
                         .literal("QUADRATIC")
                         .default(
-                          thermalGenerationCostVariableOperationCostTwoStartupFuelOfftakeFunctionDataOneFunctionTypeDefault,
+                          thermalGenerationCostVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataOneFunctionTypeDefault,
                         ),
                       proportional_term: zod
                         .number()
@@ -35477,7 +35774,7 @@ export const ThermalGenerationCost = zod
                       function_type: zod
                         .literal("LINEAR")
                         .default(
-                          thermalGenerationCostVariableOperationCostTwoStartupFuelOfftakeFunctionDataTwoFunctionTypeDefault,
+                          thermalGenerationCostVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataTwoFunctionTypeDefault,
                         ),
                       proportional_term: zod
                         .number()
@@ -35493,7 +35790,7 @@ export const ThermalGenerationCost = zod
                       function_type: zod
                         .literal("PIECEWISE_LINEAR")
                         .default(
-                          thermalGenerationCostVariableOperationCostTwoStartupFuelOfftakeFunctionDataThreeFunctionTypeDefault,
+                          thermalGenerationCostVariableOperationCostTwoStartupEnergyInputOfftakeFunctionDataThreeFunctionTypeDefault,
                         ),
                       points: zod.array(
                         zod
@@ -35525,7 +35822,7 @@ export const ThermalGenerationCost = zod
               })
               .optional()
               .describe(
-                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
               ),
             value_curve: zod
               .union([
@@ -35620,7 +35917,7 @@ export const ThermalGenerationCost = zod
                       .describe("Units: the curve's y-axis unit."),
                   })
                   .describe(
-                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                    "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
                   ),
                 zod
                   .strictObject({
@@ -36334,10 +36631,10 @@ export const ThermalGenerationCost = zod
                   ),
               ])
               .describe(
-                "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+                "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
               ),
             variable_cost_type: zod
-              .literal("FUEL")
+              .literal("ENERGY_INPUT")
               .default(
                 thermalGenerationCostVariableOperationCostTwoVariableCostTypeDefault,
               ),
@@ -36428,15 +36725,15 @@ export const ThermalGenerationCost = zod
                   .describe("Units: the curve's y-axis unit."),
               })
               .describe(
-                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+                "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
               ),
           })
           .describe(
-            "Variable operation cost of a device expressed in fuel consumed, in the fuel quantity `fuel_units` names, together with the price that converts fuel to currency. Wraps a `ValueCurve` in input-output, incremental, or average-rate form, whose y axis is fuel per hour; exactly one of `fuel_cost` and `fuel_cost_time_series` supplies the price.",
+            "Variable operation cost of a device in the energy it takes in, with the price of that energy. Units: x-axis per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu ; y-axis energy_input_units per hour .",
           ),
       ])
       .describe(
-        "Variable production cost of a device, selected by `variable_cost_type` between a curve denominated directly in currency (`COST`) and one denominated in fuel with a separate fuel price (`FUEL`).",
+        "Variable production cost of a device, selected by `variable_cost_type` between a curve denominated directly in currency (`COST`) and one denominated in energy input (fuel or heat) with a separate price (`ENERGY_INPUT`).",
       ),
   })
   .describe("Cost representation for thermal generation units");
@@ -36457,6 +36754,32 @@ export const TurbinePump = zod
 
 export type TurbinePump = zod.input<typeof TurbinePump>;
 export type TurbinePumpOutput = zod.output<typeof TurbinePump>;
+
+export const turbinePumpEfficiencyTurbineExclusiveMin = 0;
+export const turbinePumpEfficiencyTurbineMax = 1;
+
+export const turbinePumpEfficiencyPumpExclusiveMin = 0;
+export const turbinePumpEfficiencyPumpMax = 1;
+
+export const TurbinePumpEfficiency = zod
+  .strictObject({
+    turbine: zod
+      .number()
+      .gt(turbinePumpEfficiencyTurbineExclusiveMin)
+      .max(turbinePumpEfficiencyTurbineMax),
+    pump: zod
+      .number()
+      .gt(turbinePumpEfficiencyPumpExclusiveMin)
+      .max(turbinePumpEfficiencyPumpMax),
+  })
+  .describe(
+    "A pair of efficiencies, one for the turbine (generating) mode and one for the pump (charging) mode of a pumped hydro unit. Each is a fraction in (0, 1.0]: a zero efficiency is rejected.",
+  );
+
+export type TurbinePumpEfficiency = zod.input<typeof TurbinePumpEfficiency>;
+export type TurbinePumpEfficiencyOutput = zod.output<
+  typeof TurbinePumpEfficiency
+>;
 
 const valueCurveOneCurveTypeDefault = `INPUT_OUTPUT`;
 const valueCurveOneFunctionDataOneFunctionTypeDefault = `QUADRATIC`;
@@ -36572,7 +36895,7 @@ export const ValueCurve = zod
           .describe("Units: the curve's y-axis unit."),
       })
       .describe(
-        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+        "A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
       ),
     zod
       .strictObject({
@@ -37172,7 +37495,7 @@ export const ValueCurve = zod
       ),
   ])
   .describe(
-    "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+    "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
   );
 
 export type ValueCurve = zod.input<typeof ValueCurve>;

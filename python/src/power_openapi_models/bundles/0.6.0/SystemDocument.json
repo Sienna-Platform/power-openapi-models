@@ -1,20 +1,16 @@
 {
-  "$comment": "Strict validation bundle for schema release 0.5.0.",
+  "$comment": "Strict validation bundle for schema release 0.6.0.",
   "$defs": {
     "ACBus": {
       "additionalProperties": false,
       "description": "An AC bus.",
       "properties": {
-        "angle": {
-          "description": "Solved voltage angle from the last power flow, or the start value for the next solve. Units: rad.",
-          "type": "number"
-        },
         "area": {
           "description": "ID of the area containing the bus.",
           "type": "integer"
         },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations. This field should not be confused with the ISOLATED enum value.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). This field should not be confused with the ISOLATED enum value.",
           "type": "boolean"
         },
         "base_voltage": {
@@ -33,10 +29,6 @@
           "description": "ID of the load zone containing the bus.",
           "type": "integer"
         },
-        "magnitude": {
-          "description": "Solved voltage magnitude from the last power flow, or the start value for the next solve, as a multiple of `base_voltage`. This is a result, not a control target; the target is `voltage_setpoint`. Units: pu.",
-          "type": "number"
-        },
         "name": {
           "description": "Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.",
           "type": "string"
@@ -50,7 +42,7 @@
           "description": "Limits on the voltage variation as multiples of `base_voltage`. Units: pu."
         },
         "voltage_setpoint": {
-          "description": "Scheduled voltage magnitude for this bus, as a multiple of `base_voltage`. It is the target of every device that regulates this bus, at the bus or from a remote terminal. The devices that regulate this bus hold it at this value unless a droop or a reactive power limit prevents it. `null` when no device regulates this bus. Units: pu.",
+          "description": "Voltage magnitude target for this bus, as a multiple of `base_voltage`. It is the only voltage input of the bus. The devices that regulate this bus to a setpoint, at the bus or from a remote terminal, target this value. Switched shunts and transformers regulate within their own voltage bands and do not use this field. `null` when no device regulates this bus to a setpoint. The solved voltage magnitude and angle are outputs, not fields of this record. Units: pu.",
           "type": [
             "number",
             "null"
@@ -99,7 +91,7 @@
           "type": "integer"
         },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "bias": {
@@ -750,7 +742,7 @@
         },
         "V_ref": {
           "default": 1.0,
-          "description": "User defined voltage reference. If 0, `PowerSimulationsDynamics.jl` initializes to initial terminal voltage",
+          "description": "User-defined voltage reference. If 0, the reference is the initial terminal voltage.",
           "type": "number"
         },
         "Vpr": {
@@ -1049,12 +1041,8 @@
       "additionalProperties": false,
       "description": "Flow exchanged between Areas. This Interchange is agnostic to the lines connecting the areas. It does not substitute Interface which is the total flow across a group of lines.",
       "properties": {
-        "active_power_flow": {
-          "description": "Initial condition of active power flow on the line. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -1081,6 +1069,10 @@
           "$ref": "#/$defs/UnitSystem",
           "description": "Unit basis for this component's power-family fields (active/reactive/apparent power, ratings, limits, ramp rates). COMPONENT_BASE: per unit on this component's own base_power. NATURAL_UNITS: the field's physical unit."
         },
+        "scheduled_transfer": {
+          "description": "Scheduled active power transfer from `from_area` to `to_area`. It is a schedule, not a solved flow. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+          "type": "number"
+        },
         "to_area": {
           "description": "Area to which the power is injected.",
           "type": "integer"
@@ -1090,7 +1082,7 @@
         "id",
         "name",
         "available",
-        "active_power_flow",
+        "scheduled_transfer",
         "from_area",
         "to_area",
         "flow_limits",
@@ -1388,7 +1380,7 @@
     },
     "CombinedCycleAssociation": {
       "additionalProperties": false,
-      "description": "Association between a CombinedCycleBlock plant and a CT or CA unit, identifying which HRSG the unit feeds into or receives from. Supports n-to-m relationships: a single CT or CA can participate in multiple HRSGs by appearing in multiple rows.",
+      "description": "Association between a CombinedCycleBlock plant and a CT or CA unit, identifying which HRSG the unit feeds into or receives from. Each CT feeds a single HRSG, so it appears in one row per plant. A CA can receive from several HRSGs by appearing in several rows.",
       "properties": {
         "entity_id": {
           "description": "ID of the CT or CA generating unit",
@@ -1427,10 +1419,22 @@
         "configuration": {
           "$ref": "#/$defs/CombinedCycleConfiguration"
         },
+        "duct_firing": {
+          "default": [],
+          "description": "Duct firing of the block's steam turbines, at most one entry per steam turbine (CA) unit. Empty means no duct firing.",
+          "items": {
+            "$ref": "#/$defs/DuctFiring"
+          },
+          "type": "array"
+        },
         "heat_recovery_to_steam_factor": {
           "default": 0.0,
           "description": "Factor for heat recovery to steam conversion",
           "type": "number"
+        },
+        "hrsg_heat_loss": {
+          "$ref": "#/$defs/HeatLossCurve",
+          "description": "Heat each HRSG of the block loses as a function of the output of each committed CT that feeds it, taken from the recovered heat. Absent means no heat loss."
         },
         "id": {
           "type": "integer"
@@ -1623,7 +1627,7 @@
           "type": "integer"
         },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_voltage": {
@@ -1638,10 +1642,6 @@
           "description": "ID of the load zone containing the DC bus.",
           "type": "integer"
         },
-        "magnitude": {
-          "description": "Voltage as a multiple of `base_voltage`. in psy5 a required param with an option to be nothing. Units: pu.",
-          "type": "number"
-        },
         "name": {
           "description": "Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.",
           "type": "string"
@@ -1652,7 +1652,14 @@
         },
         "voltage_limits": {
           "$ref": "#/$defs/MinMax",
-          "description": "Limits on the voltage variation as multiples of `base_voltage`. in psy5 a required param with an option to be nothing. Units: pu."
+          "description": "Minimum and maximum DC voltage of this bus. Units: kV."
+        },
+        "voltage_setpoint": {
+          "description": "DC voltage target for this bus: the voltage that the devices regulating this bus hold. `null` when no device regulates the DC voltage of this bus. The solved DC voltage is an output, not a field of this record. Units: kV.",
+          "type": [
+            "number",
+            "null"
+          ]
         }
       },
       "required": [
@@ -2330,16 +2337,12 @@
       "additionalProperties": false,
       "description": "Used to represent switches and breakers connecting AC Buses.",
       "properties": {
-        "active_power_flow": {
-          "description": "Initial condition of active power flow on the line. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "arc": {
           "description": "An `Arc` defining this line `from` a bus `to` another bus.",
           "type": "integer"
         },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -2406,10 +2409,6 @@
           "description": "Emergency thermal rating (Rate C in PSS/E), the highest flow allowed for a brief period. Absent means no emergency rating. Units: per power_units \u2014 NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
           "type": "number"
         },
-        "reactive_power_flow": {
-          "description": "Initial condition of reactive power flow on the line. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "x": {
           "description": "Reactance. Per-unit on `base_power`, which records the system base. Units: pu.",
           "type": "number"
@@ -2419,8 +2418,6 @@
         "id",
         "name",
         "available",
-        "active_power_flow",
-        "reactive_power_flow",
         "arc",
         "r",
         "x",
@@ -2429,6 +2426,31 @@
         "rating"
       ],
       "title": "DiscreteControlledACBranch",
+      "type": "object"
+    },
+    "DuctFiring": {
+      "additionalProperties": false,
+      "description": "Duct firing of one steam turbine of a combined cycle block: the extra output the turbine makes from fuel burned in the duct burners of the HRSGs that feed it, and that fuel's cost.",
+      "properties": {
+        "active_power_limits": {
+          "$ref": "#/$defs/MinMax",
+          "description": "Minimum and maximum extra output of the steam turbine from duct firing. Units: MW."
+        },
+        "energy_input_curve": {
+          "$ref": "#/$defs/EnergyInputCurve",
+          "description": "Duct fuel against the extra output, with the fuel price."
+        },
+        "unit_id": {
+          "description": "ID of the steam turbine (CA) unit of the block this duct firing belongs to.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "unit_id",
+        "active_power_limits",
+        "energy_input_curve"
+      ],
+      "title": "DuctFiring",
       "type": "object"
     },
     "DynamicExponentialLoad": {
@@ -4054,16 +4076,86 @@
       "title": "EmissionsData",
       "type": "object"
     },
+    "EnergyInputCurve": {
+      "additionalProperties": false,
+      "description": "Variable operation cost of a device in the energy it takes in, with the price of that energy. Units: x-axis per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu ; y-axis energy_input_units per hour .",
+      "properties": {
+        "energy_input_cost": {
+          "description": "Price of the energy input. Units: per energy_input_cost_units .",
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/ScalarTimeSeriesReference"
+            }
+          ]
+        },
+        "energy_input_cost_units": {
+          "description": "Unit of `energy_input_cost`, per a unit of the same quantity as `energy_input_units`, such as USD/GJ for an input in MMBtu.",
+          "type": "string"
+        },
+        "energy_input_type": {
+          "$ref": "#/$defs/EnergyInputType",
+          "default": "FUEL"
+        },
+        "energy_input_units": {
+          "description": "Unit of the energy input: heat content or fuel volume.",
+          "type": "string"
+        },
+        "power_units": {
+          "$ref": "#/$defs/UnitSystem"
+        },
+        "startup_energy_input_offtake": {
+          "$ref": "#/$defs/InputOutputCurve",
+          "description": "Energy input consumed during startup, as a curve in `energy_input_units`."
+        },
+        "value_curve": {
+          "$ref": "#/$defs/ValueCurve"
+        },
+        "variable_cost_type": {
+          "const": "ENERGY_INPUT",
+          "default": "ENERGY_INPUT",
+          "type": "string"
+        },
+        "vom_cost": {
+          "$ref": "#/$defs/InputOutputCurve"
+        }
+      },
+      "required": [
+        "value_curve",
+        "power_units",
+        "energy_input_units",
+        "energy_input_cost_units",
+        "energy_input_cost",
+        "vom_cost",
+        "variable_cost_type"
+      ],
+      "title": "EnergyInputCurve",
+      "type": "object"
+    },
+    "EnergyInputType": {
+      "description": "What an `EnergyInputCurve` takes in: `FUEL` the device burns, or `HEAT` it receives from outside, such as a steam turbine fed by a heat recovery steam generator.",
+      "enum": [
+        "FUEL",
+        "HEAT"
+      ],
+      "title": "EnergyInputType",
+      "type": "string"
+    },
     "EnergyReservoirStorage": {
       "additionalProperties": false,
       "description": "An energy storage device, modeled as a generic energy reservoir.\n\nThis is suitable for modeling storage charging and discharging with average efficiency losses, ignoring the physical dynamics of the storage unit. A variety of energy storage types and chemistries can be modeled with this approach. For pumped hydro storage, alternatively see `HydroPumpTurbine` and `HydroReservoir`.",
       "properties": {
-        "active_power": {
-          "description": "Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-          "type": "number"
+        "active_power_setpoint": {
+          "description": "Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -4153,13 +4245,16 @@
           "description": "Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units \u2014 NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
           "type": "number"
         },
-        "reactive_power": {
-          "description": "Initial reactive power set point of the unit. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "reactive_power_limits": {
           "$ref": "#/$defs/MinMax",
           "description": "Minimum and maximum reactive power limits. Set to `null` if not applicable. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu ."
+        },
+        "reactive_power_setpoint": {
+          "description": "Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "remote_regulated_bus": {
           "default": null,
@@ -4208,11 +4303,11 @@
         "storage_level_limits",
         "initial_storage_capacity_level",
         "rating",
-        "active_power",
+        "active_power_setpoint",
         "input_active_power_limits",
         "output_active_power_limits",
         "efficiency",
-        "reactive_power",
+        "reactive_power_setpoint",
         "base_power",
         "power_units",
         "operation_cost"
@@ -4244,7 +4339,7 @@
       "description": "A voltage-dependent ZIP load, most commonly used for dynamics modeling.\n\nAn `ExponentialLoad` models active power as P = P0 * V^\u03b1 and reactive power as Q = Q0 * V^\u03b2, where the exponents \u03b1 and \u03b2 select govern the voltage dependency. For an alternative three-part formulation of the ZIP model, see `StandardLoad`. For a simpler load model with no voltage dependency, see `PowerLoad`.",
       "properties": {
         "active_power": {
-          "description": "Active power coefficient, P0. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+          "description": "Active power coefficient P0, the active power demand at 1 pu voltage. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
           "type": "number"
         },
         "alpha": {
@@ -4252,7 +4347,7 @@
           "type": "number"
         },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -4300,7 +4395,7 @@
           "description": "Unit basis for this component's power-family fields (active/reactive/apparent power, ratings, limits, ramp rates). COMPONENT_BASE: per unit on this component's own base_power. NATURAL_UNITS: the field's physical unit."
         },
         "reactive_power": {
-          "description": "Reactive power coefficient, Q0. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+          "description": "Reactive power coefficient Q0, the reactive power demand at 1 pu voltage. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
           "type": "number"
         }
       },
@@ -4326,7 +4421,7 @@
       "description": "Facts control devices.\n\nMost often used in AC power flow studies as a control of voltage and, active and reactive power.",
       "properties": {
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -4369,10 +4464,6 @@
           "$ref": "#/$defs/UnitSystem",
           "description": "Unit basis for this component's power-family fields (active/reactive/apparent power, ratings, limits, ramp rates). COMPONENT_BASE: per unit on this component's own base_power. NATURAL_UNITS: the field's physical unit."
         },
-        "reactive_power_required": {
-          "description": "Total reactive power required to hold voltage at sending bus, as a fraction in the range 0-1. Units: 1.",
-          "type": "number"
-        },
         "remote_regulated_bus": {
           "default": null,
           "description": "ID of the bus whose voltage this device regulates, to the `voltage_setpoint` of that bus (PSS/E FCREG); null regulates the sending end bus. A value equal to `bus` is invalid.",
@@ -4397,7 +4488,6 @@
         "available",
         "bus",
         "max_shunt_current",
-        "reactive_power_required",
         "base_power",
         "power_units"
       ],
@@ -4547,7 +4637,7 @@
           "description": "Unit basis for the shunt admittance Y. COMPONENT_MVAR is PSS/E RAW native (Mvar/MW at unity voltage)."
         },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -4736,66 +4826,6 @@
       },
       "title": "FromTo_ToFrom",
       "type": "object"
-    },
-    "FuelCurve": {
-      "additionalProperties": false,
-      "description": "Variable operation cost of a device expressed in fuel consumed, in the fuel quantity `fuel_units` names, together with the price that converts fuel to currency. Wraps a `ValueCurve` in input-output, incremental, or average-rate form, whose y axis is fuel per hour; exactly one of `fuel_cost` and `fuel_cost_time_series` supplies the price.",
-      "properties": {
-        "fuel_cost": {
-          "description": "Fixed fuel cost in USD per one `fuel_units` of fuel, or null when fuel_cost_time_series names a time-varying one. Exactly one of the two is set; producers and consumers enforce it.",
-          "type": [
-            "number",
-            "null"
-          ]
-        },
-        "fuel_cost_time_series": {
-          "description": "Store-minted id of the fuel-cost time series association, or null when fuel_cost carries a fixed value. Exactly one of the two is set.",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "fuel_units": {
-          "$ref": "#/$defs/FuelUnit",
-          "description": "The fuel quantity the curve's y axis counts (per hour) and `fuel_cost` is priced per. No default: an unstated fuel unit is ambiguous."
-        },
-        "power_units": {
-          "$ref": "#/$defs/UnitSystem"
-        },
-        "startup_fuel_offtake": {
-          "$ref": "#/$defs/InputOutputCurve",
-          "description": "Fuel consumed during startup, as a curve in `fuel_units`."
-        },
-        "value_curve": {
-          "$ref": "#/$defs/ValueCurve"
-        },
-        "variable_cost_type": {
-          "const": "FUEL",
-          "default": "FUEL",
-          "type": "string"
-        },
-        "vom_cost": {
-          "$ref": "#/$defs/InputOutputCurve"
-        }
-      },
-      "required": [
-        "value_curve",
-        "power_units",
-        "fuel_units",
-        "vom_cost",
-        "variable_cost_type"
-      ],
-      "title": "FuelCurve",
-      "type": "object"
-    },
-    "FuelUnit": {
-      "description": "Fuel quantity a `FuelCurve` is expressed in: `MMBTU` (million British thermal units) or `GJ` (gigajoules) of heat content.",
-      "enum": [
-        "MMBTU",
-        "GJ"
-      ],
-      "title": "FuelUnit",
-      "type": "string"
     },
     "FullMachine": {
       "additionalProperties": false,
@@ -5151,16 +5181,12 @@
       "additionalProperties": false,
       "description": "A generic branch defined by a series impedance on an `Arc` between two buses.",
       "properties": {
-        "active_power_flow": {
-          "description": "Initial condition of active power flow on the line. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "arc": {
           "description": "An `Arc` defining this line `from` a bus `to` another bus.",
           "type": "integer"
         },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -5187,10 +5213,6 @@
           "description": "Resistance. Per-unit on `base_power`, which records the system base. Units: pu.",
           "type": "number"
         },
-        "reactive_power_flow": {
-          "description": "Initial condition of reactive power flow on the line. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "x": {
           "description": "Reactance. Per-unit on `base_power`, which records the system base. Units: pu.",
           "type": "number"
@@ -5200,8 +5222,6 @@
         "id",
         "name",
         "available",
-        "active_power_flow",
-        "reactive_power_flow",
         "arc",
         "base_power",
         "power_units",
@@ -5628,7 +5648,7 @@
       "description": "A reserve product met by a group of individual reserves. The group requirement is additional to each member's own requirement, and a device contributing to a member reserve also counts toward the group. Membership is carried by `ServiceAssociation` rows, not by a field here.",
       "properties": {
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "id": {
@@ -5662,6 +5682,30 @@
       "title": "GroupReserve",
       "type": "object"
     },
+    "HeatLossCurve": {
+      "additionalProperties": false,
+      "description": "Heat a device loses as a function of its power output; the heat counterpart of `LossCurve`. Units: x-axis per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu ; y-axis energy_input_units per hour .",
+      "properties": {
+        "energy_input_units": {
+          "description": "Unit of the lost heat.",
+          "type": "string"
+        },
+        "power_units": {
+          "$ref": "#/$defs/UnitSystem",
+          "default": "NATURAL_UNITS"
+        },
+        "value_curve": {
+          "$ref": "#/$defs/LossValueCurve"
+        }
+      },
+      "required": [
+        "value_curve",
+        "power_units",
+        "energy_input_units"
+      ],
+      "title": "HeatLossCurve",
+      "type": "object"
+    },
     "HybridOutputCurrentLimiter": {
       "additionalProperties": false,
       "description": "Parameters of Hybrid Current Controller Limiter. Regulates the magnitude of the inverter output current, but with a closed loop feedback regulated by a virtual impedance which provides ant-windup. Described in: Novel Hybrid Current Limiter for Grid-Forming Inverter Control During Unbalanced Faults by Baeckland and Seo, 2023",
@@ -5692,150 +5736,71 @@
       "title": "HybridOutputCurrentLimiter",
       "type": "object"
     },
-    "HybridSystem": {
+    "HybridPowerPlant": {
       "additionalProperties": false,
-      "description": "A hybrid system co-locating a thermal unit, electric load, storage, and/or renewable unit behind a single grid interconnection.",
+      "description": "Attribute to represent a hybrid power plant: thermal units, loads, storage, and renewable units behind one grid interconnection. The plant has exactly one point of common coupling (PCC), at `bus`. Each member unit is recorded as a PlantAssociation row with group_index = 1. The interconnection fields describe the plant's connection to the grid at `bus`.",
       "properties": {
-        "active_power": {
-          "description": "Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
-        "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
-          "type": "boolean"
-        },
-        "base_power": {
-          "description": "Base power of the unit for per unitization, which is commonly the same as `interconnection_rating`. Units: MVA.",
-          "type": "number"
-        },
         "bus": {
-          "description": "ID of the bus that this component is connected to.",
+          "description": "ID of the bus at the point of interconnection of the plant with the grid. The interconnection fields apply at this bus.",
           "type": "integer"
         },
-        "dynamic_injector": {
-          "description": "ID of the corresponding dynamic injection device, if any.",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "electric_load": {
-          "description": "ID of a load with supertype `ElectricLoad`, if any.",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
         "id": {
-          "description": "Unique integer identifier for this component.",
           "type": "integer"
         },
         "input_active_power_limits": {
           "$ref": "#/$defs/MinMax",
-          "description": "Minimum and maximum stable input active power levels. Set to `null` if not applicable. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu ."
+          "description": "Minimum and maximum stable active power that the plant takes from the grid at the interconnection. Omit if not applicable. Units: MW."
         },
         "interconnection_efficiency": {
           "$ref": "#/$defs/InOut",
-          "description": "Efficiency [0, 1.0] at the grid interconnection to model losses `in` and `out` of the common DC-side conversion. Set to `null` if not applicable."
-        },
-        "interconnection_impedance": {
-          "$ref": "#/$defs/ComplexNumber",
-          "description": "Impedance between the hybrid system and the grid interconnection. Per-unit on `base_power`. Units: pu."
+          "description": "Efficiency [0, 1.0] at the grid interconnection to model losses of the active power that flows `in` to and `out` of the plant at `bus`. Omit if not applicable."
         },
         "interconnection_rating": {
-          "description": "Maximum rating of the hybrid system's interconnection with the transmission network. Set to `null` if not applicable. Units: per power_units \u2014 NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
-          "type": [
-            "number",
-            "null"
-          ]
+          "description": "Maximum rating of the plant's interconnection with the transmission network at `bus`. Omit if not applicable. Units: MVA.",
+          "type": "number"
         },
         "name": {
-          "description": "Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.",
+          "description": "Name of the hybrid power plant",
           "type": "string"
         },
         "operation_cost": {
           "$ref": "#/$defs/MarketBidCost",
-          "description": "`MarketBidCost` of operating the hybrid system."
+          "description": "`MarketBidCost` of the plant when it bids as one resource at `bus`, for example a behind-the-meter plant in a market. Omit when each member unit bids on its own. A model that uses this cost decides how it relates to the member units' costs."
         },
         "output_active_power_limits": {
           "$ref": "#/$defs/MinMax",
-          "description": "Minimum and maximum stable output active power levels. Set to `null` if not applicable. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu ."
-        },
-        "power_units": {
-          "$ref": "#/$defs/UnitSystem",
-          "description": "Unit basis for this component's power-family fields (active/reactive/apparent power, ratings, limits, ramp rates). COMPONENT_BASE: per unit on this component's own base_power. NATURAL_UNITS: the field's physical unit."
-        },
-        "reactive_power": {
-          "description": "Initial reactive power set point of the unit. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
-          "type": "number"
+          "description": "Minimum and maximum stable active power that the plant gives to the grid at the interconnection. Omit if not applicable. Units: MW."
         },
         "reactive_power_limits": {
           "$ref": "#/$defs/MinMax",
-          "description": "Minimum and maximum reactive power limits. Set to `null` if not applicable. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu ."
-        },
-        "remote_regulated_bus": {
-          "default": null,
-          "description": "ID of the bus whose voltage this device regulates, to the `voltage_setpoint` of that bus, while the device regulates voltage; null regulates the bus this device is connected to. A value equal to `bus` is invalid.",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "renewable_unit": {
-          "description": "ID of a renewable generator with supertype `RenewableGen`, if any.",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "status": {
-          "$ref": "#/$defs/OperationalStates",
-          "description": "Operating state of the unit at the start of a simulation."
-        },
-        "storage": {
-          "description": "ID of an energy storage system with supertype `Storage`, if any.",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "thermal_unit": {
-          "description": "ID of a thermal generator with supertype `ThermalGen`, if any.",
-          "type": [
-            "integer",
-            "null"
-          ]
+          "description": "Minimum and maximum reactive power at the interconnection. Omit if not applicable. Units: MVAr."
         }
       },
       "required": [
         "id",
         "name",
-        "available",
-        "status",
-        "bus",
-        "active_power",
-        "reactive_power",
-        "base_power",
-        "power_units",
-        "operation_cost"
+        "bus"
       ],
-      "title": "HybridSystem",
+      "title": "HybridPowerPlant",
       "type": "object"
     },
     "HydroDispatch": {
       "additionalProperties": false,
       "description": "A hydropower generator without a reservoir, suitable for modeling run-of-river hydropower.\n\nFor hydro generators with an upper reservoir, see `HydroReservoir`.",
       "properties": {
-        "active_power": {
-          "description": "Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "active_power_limits": {
           "$ref": "#/$defs/MinMax",
           "description": "Minimum and maximum stable active power levels. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu ."
         },
+        "active_power_setpoint": {
+          "description": "Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -5894,13 +5859,16 @@
           "description": "Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units \u2014 NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
           "type": "number"
         },
-        "reactive_power": {
-          "description": "Initial reactive power set point of the unit. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "reactive_power_limits": {
           "$ref": "#/$defs/MinMax",
           "description": "Minimum and maximum reactive power limits. Set to `null` if not applicable. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu ."
+        },
+        "reactive_power_setpoint": {
+          "description": "Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "remote_regulated_bus": {
           "default": null,
@@ -5930,8 +5898,8 @@
         "name",
         "available",
         "bus",
-        "active_power",
-        "reactive_power",
+        "active_power_setpoint",
+        "reactive_power_setpoint",
         "rating",
         "prime_mover_type",
         "active_power_limits",
@@ -5966,8 +5934,24 @@
       "type": "object"
     },
     "HydroPowerPlant": {
+      "$defs": {
+        "HydroPowerPlantUnitGroupMap": {
+          "additionalProperties": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "description": "Unit groups of a hydro power plant. A unit group is a set of identical units that share their reservoirs. Keys are group numbers and values are unit ids. The array order is the commitment priority, used only when the formulation enforces a commitment order.",
+          "propertyNames": {
+            "pattern": "^[0-9]+$"
+          },
+          "title": "HydroPowerPlantUnitGroupMap",
+          "type": "object"
+        }
+      },
       "additionalProperties": false,
-      "description": "Attribute to represent hydro power plants. Shared penstocks between units are recorded as PlantAssociation rows with role='penstock'.",
+      "description": "Attribute to represent hydro power plants. Shared penstocks between units are recorded as PlantAssociation rows with role='penstock'. Unit groups are recorded in the unit_group_map property instead, because their order carries meaning that association rows cannot.",
       "properties": {
         "id": {
           "type": "integer"
@@ -5975,6 +5959,11 @@
         "name": {
           "description": "Name of the hydro power plant",
           "type": "string"
+        },
+        "unit_group_map": {
+          "$ref": "#/$defs/HydroPowerPlantUnitGroupMap",
+          "default": {},
+          "description": "Mapping of unit groups to their units. A unit group is a set of identical units that share their reservoirs. Keys are group numbers and values are unit ids. The array order is the commitment priority, used only when the formulation enforces a commitment order."
         }
       },
       "required": [
@@ -5984,14 +5973,24 @@
       "title": "HydroPowerPlant",
       "type": "object"
     },
+    "HydroPowerPlantUnitGroupMap": {
+      "additionalProperties": {
+        "items": {
+          "type": "integer"
+        },
+        "type": "array"
+      },
+      "description": "Unit groups of a hydro power plant. A unit group is a set of identical units that share their reservoirs. Keys are group numbers and values are unit ids. The array order is the commitment priority, used only when the formulation enforces a commitment order.",
+      "propertyNames": {
+        "pattern": "^[0-9]+$"
+      },
+      "title": "HydroPowerPlantUnitGroupMap",
+      "type": "object"
+    },
     "HydroPumpTurbine": {
       "additionalProperties": false,
       "description": "A hydropower pumped turbine that needs to have two `HydroReservoir`s attached, suitable for modeling independent pumped hydro with reservoirs.",
       "properties": {
-        "active_power": {
-          "description": "Initial active power set point of the turbine unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "active_power_limits": {
           "$ref": "#/$defs/MinMax",
           "description": "Minimum and maximum stable active power levels for the turbine. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu ."
@@ -6000,13 +5999,20 @@
           "$ref": "#/$defs/MinMax",
           "description": "Minimum and maximum stable active power levels for the pump. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu ."
         },
-        "active_power_pump": {
+        "active_power_pump_setpoint": {
           "default": 0.0,
-          "description": "Initial active power set point of the pump unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+          "description": "Active power dispatch setpoint of the pump unit. At a `REF` bus, or for a unit that shares the slack, the solve can change the delivered active power, which is an output. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
           "type": "number"
         },
+        "active_power_setpoint": {
+          "description": "Active power dispatch setpoint of the turbine unit. `null` when the source gives no setpoint. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -6035,12 +6041,12 @@
           ]
         },
         "efficiency": {
-          "$ref": "#/$defs/TurbinePump",
+          "$ref": "#/$defs/TurbinePumpEfficiency",
           "default": {
             "pump": 1.0,
             "turbine": 1.0
           },
-          "description": "Turbine/Pump efficiency [0, 1.0]. Units: 1."
+          "description": "Turbine/Pump efficiency (0, 1.0]. Both must be greater than zero. Units: 1."
         },
         "id": {
           "description": "Unique integer identifier for this component.",
@@ -6110,13 +6116,16 @@
           "description": "Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units \u2014 NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
           "type": "number"
         },
-        "reactive_power": {
-          "description": "Initial reactive power set point of the unit. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "reactive_power_limits": {
           "$ref": "#/$defs/MinMax",
           "description": "Minimum and maximum reactive power limits. Set to `null` if not applicable. in psy5 a required param with an option to be nothing. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu ."
+        },
+        "reactive_power_setpoint": {
+          "description": "Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "remote_regulated_bus": {
           "default": null,
@@ -6162,8 +6171,8 @@
         "name",
         "available",
         "bus",
-        "active_power",
-        "reactive_power",
+        "active_power_setpoint",
+        "reactive_power_setpoint",
         "rating",
         "active_power_limits",
         "active_power_limits_pump",
@@ -6201,7 +6210,7 @@
           "type": "integer"
         },
         "inflow": {
-          "description": "Units: per level_data_type \u2014 USABLE_VOLUME: m3/s, TOTAL_VOLUME: m3/s, HEAD: m/s, ENERGY: MW .",
+          "description": "Units: per level_data_type \u2014 USABLE_VOLUME: m3/s, TOTAL_VOLUME: m3/s, HEAD: m3/s, ENERGY: MW .",
           "type": "number"
         },
         "initial_level": {
@@ -6243,12 +6252,12 @@
           ]
         },
         "outflow": {
-          "description": "Units: per level_data_type \u2014 USABLE_VOLUME: m3/s, TOTAL_VOLUME: m3/s, HEAD: m/s, ENERGY: MW .",
+          "description": "Units: per level_data_type \u2014 USABLE_VOLUME: m3/s, TOTAL_VOLUME: m3/s, HEAD: m3/s, ENERGY: MW .",
           "type": "number"
         },
         "spillage_limits": {
           "$ref": "#/$defs/MinMax",
-          "description": "in psy5 a required param with an option to be nothing. Units: per level_data_type \u2014 USABLE_VOLUME: m3/s, TOTAL_VOLUME: m3/s, HEAD: m/s, ENERGY: MW ."
+          "description": "in psy5 a required param with an option to be nothing. Units: per level_data_type \u2014 USABLE_VOLUME: m3/s, TOTAL_VOLUME: m3/s, HEAD: m3/s, ENERGY: MW ."
         },
         "storage_level_limits": {
           "$ref": "#/$defs/MinMax",
@@ -6311,16 +6320,19 @@
       "additionalProperties": false,
       "description": "A hydropower generator that must have a `HydroReservoir` attached, suitable for modeling independent turbines and reservoirs.",
       "properties": {
-        "active_power": {
-          "description": "Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "active_power_limits": {
           "$ref": "#/$defs/MinMax",
           "description": "Minimum and maximum stable active power levels. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu ."
         },
+        "active_power_setpoint": {
+          "description": "Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -6350,7 +6362,9 @@
         },
         "efficiency": {
           "default": 1.0,
-          "description": "Turbine efficiency [0, 1.0]. Units: 1.",
+          "description": "Turbine efficiency (0, 1.0]. Must be greater than zero. Units: 1.",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
           "type": "number"
         },
         "id": {
@@ -6404,13 +6418,16 @@
           "description": "Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units \u2014 NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
           "type": "number"
         },
-        "reactive_power": {
-          "description": "Initial reactive power set point of the unit. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "reactive_power_limits": {
           "$ref": "#/$defs/MinMax",
           "description": "Minimum and maximum reactive power limits. Set to `null` if not applicable. in psy5 a required param with an option to be nothing. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu ."
+        },
+        "reactive_power_setpoint": {
+          "description": "Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "remote_regulated_bus": {
           "default": null,
@@ -6465,8 +6482,8 @@
         "name",
         "available",
         "bus",
-        "active_power",
-        "reactive_power",
+        "active_power_setpoint",
+        "reactive_power_setpoint",
         "rating",
         "active_power_limits",
         "base_power",
@@ -6530,7 +6547,7 @@
           "type": "integer"
         },
         "q_nl": {
-          "description": "No power flow",
+          "description": "No-load water flow.",
           "type": "number"
         }
       },
@@ -7093,7 +7110,7 @@
           "proportional_term": 0
         }
       },
-      "description": "A curve whose y values are the total input `f(x)` at production level `x` \u2014 currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
+      "description": "A curve whose y values are the total input `f(x)` at production level `x` \u2014 currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.",
       "properties": {
         "curve_type": {
           "const": "INPUT_OUTPUT",
@@ -7154,6 +7171,13 @@
       "additionalProperties": false,
       "allOf": [
         {
+          "else": {
+            "properties": {
+              "dc_power_setpoint": {
+                "type": "null"
+              }
+            }
+          },
           "if": {
             "properties": {
               "dc_control": {
@@ -7176,35 +7200,17 @@
           }
         },
         {
-          "if": {
+          "else": {
             "properties": {
-              "dc_control": {
-                "enum": [
-                  "DC_VOLTAGE",
-                  "DC_VOLTAGE_DROOP"
-                ]
+              "power_factor_setpoint": {
+                "type": "null"
               }
-            },
-            "required": [
-              "dc_control"
-            ]
+            }
           },
-          "then": {
-            "properties": {
-              "dc_voltage_setpoint": {
-                "type": "number"
-              }
-            },
-            "required": [
-              "dc_voltage_setpoint"
-            ]
-          }
-        },
-        {
           "if": {
             "properties": {
               "ac_control": {
-                "const": "AC_REACTIVE_POWER"
+                "const": "AC_POWER_FACTOR"
               }
             },
             "required": [
@@ -7221,24 +7227,49 @@
               "power_factor_setpoint"
             ]
           }
+        },
+        {
+          "else": {
+            "properties": {
+              "reactive_power_setpoint": {
+                "type": "null"
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "ac_control": {
+                "const": "AC_REACTIVE_POWER"
+              }
+            },
+            "required": [
+              "ac_control"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reactive_power_setpoint": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "reactive_power_setpoint"
+            ]
+          }
         }
       ],
       "description": "Interconnecting Power Converter (IPC) for transforming power from an ACBus to a DCBus. Voltage and voltage-droop fields are natural units only: there is no conventional DC base voltage from which to per-unitize them. `rated_dc_voltage` records the DC voltage base, so a consumer can convert the DC voltage fields to per unit.",
       "properties": {
         "ac_control": {
           "$ref": "#/$defs/VSCACControlModes",
-          "description": "AC-side control mode of the converter. No default: an in-service converter always controls something on each side, so the mode is supplied explicitly."
-        },
-        "active_power": {
-          "description": "Active power on the DC side. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-          "type": "number"
+          "description": "AC-side control mode of the converter. `UNDEFINED` when the input data gives no mode; then no mode-selected setpoint is required."
         },
         "active_power_limits": {
           "$ref": "#/$defs/MinMax",
           "description": "Minimum and maximum stable active power levels. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu ."
         },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -7255,12 +7286,7 @@
         },
         "dc_control": {
           "$ref": "#/$defs/VSCDCControlModes",
-          "description": "DC-side control mode of the converter. No default: an in-service converter always controls something on each side, so the mode is supplied explicitly."
-        },
-        "dc_current": {
-          "default": 0.0,
-          "description": "DC current on the converter. Units: kA.",
-          "type": "number"
+          "description": "DC-side control mode of the converter. `UNDEFINED` when the input data gives no mode; then no mode-selected setpoint is required. Under `DC_VOLTAGE` and `DC_VOLTAGE_DROOP`, the DC voltage target is the `voltage_setpoint` of `dc_bus`."
         },
         "dc_power_setpoint": {
           "description": "Active-power order of the converter, used when `dc_control` is `DC_POWER`; `null` otherwise. Positive means the converter supplies power to the AC network; negative means it withdraws power from it. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
@@ -7271,15 +7297,8 @@
         },
         "dc_voltage_droop": {
           "default": 0.0,
-          "description": "DC-voltage droop gain on the converter, used when `dc_control` is `DC_VOLTAGE_DROOP`: `V_dc = dc_voltage_setpoint - dc_voltage_droop * P_c`, with `V_dc` in kV and `P_c` in MW regardless of `power_units`. A value of 0.0 disables droop. Units: kV/MW.",
+          "description": "DC-voltage droop gain on the converter, used when `dc_control` is `DC_VOLTAGE_DROOP`: `V_dc = V_set - dc_voltage_droop * P_c`, where `V_set` is the `voltage_setpoint` of `dc_bus`, with `V_dc` and `V_set` in kV and `P_c` in MW regardless of `power_units`. A value of 0.0 disables droop. Units: kV/MW.",
           "type": "number"
-        },
-        "dc_voltage_setpoint": {
-          "description": "DC-side voltage target of the converter, used when `dc_control` is `DC_VOLTAGE` or `DC_VOLTAGE_DROOP`; `null` otherwise. Units: kV.",
-          "type": [
-            "number",
-            "null"
-          ]
         },
         "dynamic_injector": {
           "description": "ID of the corresponding dynamic injection device, if any.",
@@ -7306,7 +7325,7 @@
           "type": "string"
         },
         "power_factor_setpoint": {
-          "description": "Power-factor setpoint of the converter, used when `ac_control` is `AC_REACTIVE_POWER`; `null` otherwise. Units: 1.",
+          "description": "Target power factor of the converter AC injection, required when `ac_control` is `AC_POWER_FACTOR`; `null` otherwise. Units: 1.",
           "maximum": 1.0,
           "minimum": -1.0,
           "type": [
@@ -7330,7 +7349,7 @@
         },
         "rated_dc_voltage": {
           "default": 0.0,
-          "description": "Rated DC voltage of the converter, the base for `dc_voltage_setpoint` and `voltage_limits`; 0.0 means unspecified. Units: kV.",
+          "description": "Rated DC voltage of the converter; 0.0 means unspecified. Units: kV.",
           "type": "number"
         },
         "rating": {
@@ -7340,6 +7359,13 @@
         "reactive_power_limits": {
           "$ref": "#/$defs/MinMax",
           "description": "Minimum and maximum reactive power limits. Set to `null` if not applicable. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu ."
+        },
+        "reactive_power_setpoint": {
+          "description": "Reactive power setpoint of the converter, injected into the AC bus. Required when `ac_control` is `AC_REACTIVE_POWER`; `null` otherwise. The solved reactive power is an output. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "remote_regulated_bus": {
           "default": null,
@@ -7364,11 +7390,12 @@
         "available",
         "bus",
         "dc_bus",
-        "active_power",
         "rating",
         "base_power",
         "power_units",
-        "active_power_limits"
+        "active_power_limits",
+        "dc_control",
+        "ac_control"
       ],
       "title": "InterconnectingConverter",
       "type": "object"
@@ -7378,11 +7405,11 @@
       "description": "A static power load that can be compensated for temporary or continuous interruptions to its requested demand.\n\nThese loads are most commonly used for operational optimizations and can be used to model, for example, large commercial and industrial customers enrolled in demand response programs. This load has a target demand profile (set by a `max_active_power` time series for an operational simulation) that can be reduced to satisfy other system needs. For simpler loads without an operating cost for demand response, see `PowerLoad`.",
       "properties": {
         "active_power": {
-          "description": "Initial steady state active power demand. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+          "description": "Active power demand at the operating point that the data describes, for example a power flow case. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
           "type": "number"
         },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -7443,7 +7470,7 @@
           "description": "Unit basis for this component's power-family fields (active/reactive/apparent power, ratings, limits, ramp rates). COMPONENT_BASE: per unit on this component's own base_power. NATURAL_UNITS: the field's physical unit."
         },
         "reactive_power": {
-          "description": "Initial steady state reactive power demand. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+          "description": "Reactive power demand at the operating point that the data describes, for example a power flow case. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
           "type": "number"
         }
       },
@@ -7468,7 +7495,7 @@
       "description": "An interruptible, voltage-dependent ZIP load whose demand can be curtailed through demand response programs, subject to an interruption cost.\n\nLike `StandardLoad`, it breaks the ZIP into three pieces: Z (constant impedance), I (constant current), and P (constant power), according to `P = P_P * V^0 + P_I * V^1 + P_Z * V^2` for active power and `Q = Q_P * V^0 + Q_I * V^1 + Q_Z * V^2` for reactive power. (Voltage V is in per unit.) Unlike `StandardLoad`, it carries an `operation_cost` for interrupting the load.\n\nFor a non-interruptible ZIP load, see `StandardLoad`. For an interruptible constant-power load, see `InterruptiblePowerLoad`.",
       "properties": {
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -7717,10 +7744,6 @@
       "additionalProperties": false,
       "description": "An AC transmission line.",
       "properties": {
-        "active_power_flow": {
-          "description": "Initial condition of active power flow on the line. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "angle_limits": {
           "$ref": "#/$defs/MinMax",
           "description": "Minimum and maximum angle limits. Units: rad."
@@ -7730,7 +7753,7 @@
           "type": "integer"
         },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "b": {
@@ -7786,10 +7809,6 @@
           "description": "Emergency thermal rating (Rate C in PSS/E), the highest flow allowed for a brief period. Absent means no emergency rating. Units: per power_units \u2014 NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
           "type": "number"
         },
-        "reactive_power_flow": {
-          "description": "Initial condition of reactive power flow on the line. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "x": {
           "description": "Reactance. Units: per parameter_units \u2014 NATURAL_UNITS: ohm, COMPONENT_BASE: pu .",
           "type": "number"
@@ -7799,8 +7818,6 @@
         "id",
         "name",
         "available",
-        "active_power_flow",
-        "reactive_power_flow",
         "arc",
         "r",
         "x",
@@ -7839,7 +7856,7 @@
       "type": "object"
     },
     "LoadConformity": {
-      "description": "WECC classification of how a load tracks voltage and frequency variation, used in dynamic studies to decide how it is modeled during a disturbance. `CONFORMING` responds predictably and follows standard load modeling practice; `NON_CONFORMING` does not, as with a constant power load or one behind a complex control system; `UNDEFINED` leaves the classification unstated.",
+      "description": "WECC classification of how a load tracks voltage and frequency variation. `CONFORMING` responds predictably and follows standard load modeling practice; `NON_CONFORMING` does not, as with a constant power load or one behind a complex control system; `UNDEFINED` leaves the classification unstated.",
       "enum": [
         "NON_CONFORMING",
         "CONFORMING",
@@ -7909,6 +7926,144 @@
         "power_units"
       ],
       "title": "LoadZone",
+      "type": "object"
+    },
+    "LogicalGenerationUnit": {
+      "additionalProperties": false,
+      "description": "A logical generation unit: a market-facing unit that the operator dispatches and commits as one resource, such as one configuration of a combined cycle plant.\n\nA logical unit holds its own limits, ramps, start-up data and costs, independent of the physical units behind it. It has the start-up representation of `ThermalMultiStart`, with no dynamic model.",
+      "properties": {
+        "active_power_limits": {
+          "$ref": "#/$defs/MinMax",
+          "description": "Minimum and maximum stable active power levels. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu ."
+        },
+        "active_power_setpoint": {
+          "description": "Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "available": {
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
+          "type": "boolean"
+        },
+        "base_power": {
+          "description": "Base power of the unit for per unitization. Units: MVA.",
+          "type": "number"
+        },
+        "bus": {
+          "description": "ID of the bus that this component is connected to.",
+          "type": "integer"
+        },
+        "commitment_mode": {
+          "$ref": "#/$defs/CommitmentModes",
+          "default": "COMMITTED",
+          "description": "Commitment mode of the unit."
+        },
+        "fuel": {
+          "$ref": "#/$defs/ThermalFuels",
+          "description": "Prime mover fuel according to EIA 923."
+        },
+        "id": {
+          "description": "Unique integer identifier for this component.",
+          "type": "integer"
+        },
+        "name": {
+          "description": "Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.",
+          "type": "string"
+        },
+        "operation_cost": {
+          "description": "Operating cost of generation.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ThermalGenerationCost"
+            },
+            {
+              "$ref": "#/$defs/MarketBidCost"
+            },
+            {
+              "$ref": "#/$defs/MarketBidTimeSeriesCost"
+            },
+            {
+              "$ref": "#/$defs/ImportExportTimeSeriesCost"
+            }
+          ]
+        },
+        "power_trajectory": {
+          "$ref": "#/$defs/StartUpShutDown",
+          "description": "Power trajectory the unit will take during the start-up and shut-down ramp process. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu ."
+        },
+        "power_units": {
+          "$ref": "#/$defs/UnitSystem",
+          "description": "Unit basis for this component's power-family fields (active/reactive/apparent power, ratings, limits, ramp rates). COMPONENT_BASE: per unit on this component's own base_power. NATURAL_UNITS: the field's physical unit."
+        },
+        "prime_mover_type": {
+          "$ref": "#/$defs/PrimeMovers",
+          "description": "Prime mover technology according to EIA 923."
+        },
+        "ramp_limits": {
+          "$ref": "#/$defs/UpDown",
+          "description": "Ramp up and ramp down limits. Units: per power_units \u2014 NATURAL_UNITS: MW/min, COMPONENT_BASE: pu/min ."
+        },
+        "rating": {
+          "description": "Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units \u2014 NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
+          "type": "number"
+        },
+        "reactive_power_limits": {
+          "$ref": "#/$defs/MinMax",
+          "description": "Minimum and maximum reactive power limits. Set to `null` if not applicable. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu ."
+        },
+        "reactive_power_setpoint": {
+          "description": "Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "start_time_limits": {
+          "$ref": "#/$defs/StartUpStages",
+          "description": "Time limits for start-up based on turbine temperature. Units: min."
+        },
+        "start_types": {
+          "description": "Number of start-up based on turbine temperature, where `1` = *hot*, `2` = *warm*, and `3` = *cold*.",
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/OperationalStates",
+          "description": "Operating state of the unit at the start of a simulation."
+        },
+        "switching_times": {
+          "$ref": "#/$defs/UpDown",
+          "description": "Time it takes the unit to switch ONLINE (`up`) or OFFLINE (`down`) after a start or shut-down is initiated. Set to `null` if not modeled. Units: min."
+        },
+        "time_at_status": {
+          "default": 600000.0,
+          "description": "Time the unit has been in its current status. Units: min.",
+          "type": "number"
+        },
+        "time_limits": {
+          "$ref": "#/$defs/UpDown",
+          "description": "Minimum up and minimum down time limits. Units: min."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "available",
+        "status",
+        "bus",
+        "active_power_setpoint",
+        "reactive_power_setpoint",
+        "rating",
+        "prime_mover_type",
+        "fuel",
+        "active_power_limits",
+        "start_types",
+        "operation_cost",
+        "base_power",
+        "power_units"
+      ],
+      "title": "LogicalGenerationUnit",
       "type": "object"
     },
     "LossCurve": {
@@ -8240,11 +8395,11 @@
       "description": "An induction-motor static load, representing the steady-state power draw of motor-driven demand.\n\nThis load models the aggregate real and reactive power consumed by induction motors, along with the motor technology parameters that characterize their electrical behavior. For a simple constant-power load with no motor characteristics, see `PowerLoad`. For voltage-dependent ZIP loads used in dynamics modeling, see `StandardLoad`.",
       "properties": {
         "active_power": {
-          "description": "Initial steady-state active power demand. A positive value indicates power consumption. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+          "description": "Active power demand at the operating point that the data describes, for example a power flow case. A positive value indicates power consumption. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
           "type": "number"
         },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -8293,7 +8448,7 @@
           "type": "number"
         },
         "reactive_power": {
-          "description": "Initial steady-state reactive power demand. A positive value indicates reactive power consumption. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+          "description": "Reactive power demand at the operating point that the data describes, for example a power flow case. A positive value indicates reactive power consumption. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
           "type": "number"
         },
         "reactive_power_limits": {
@@ -8439,7 +8594,7 @@
       "description": "A non-spinning reserve product from devices not currently synchronized with the system but able to come online quickly after an unexpected contingency. Upward only, so unlike `OnlineReserve` there is no reserve direction. The procurement requirement is static unless a `requirement` time series is attached, in which case `requirement` is the scaling factor.",
       "properties": {
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "deployed_fraction": {
@@ -8548,7 +8703,7 @@
       "description": "A reserve product provided by devices already synchronized with the system. The procurement requirement is static unless a `requirement` time series is attached, in which case `requirement` is the scaling factor. Attach an Operating Reserve Demand Curve through `variable` to price the requirement rather than enforce it; omit `variable` when the reserve has no demand curve.",
       "properties": {
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "deployed_fraction": {
@@ -9486,14 +9641,14 @@
     },
     "PlantAssociation": {
       "additionalProperties": false,
-      "description": "Association between a power plant supplemental attribute and a generating unit, identifying the group the unit belongs to within the plant. Covers 1-to-n cases: ThermalPowerPlant shafts, HydroPowerPlant penstocks, RenewablePowerPlant PCCs, and CombinedCycleFractional exclusion groups. The semantics of group_index are determined by the parent plant's type.",
+      "description": "Association between a power plant supplemental attribute and a member unit, identifying the group the unit belongs to within the plant. Covers 1-to-n cases: ThermalPowerPlant shafts, HydroPowerPlant penstocks, RenewablePowerPlant PCCs, CombinedCycleFractional exclusion groups, and HybridPowerPlant members, which share the plant's single PCC. The semantics of group_index are determined by the parent plant's type.",
       "properties": {
         "entity_id": {
-          "description": "ID of the generating unit (entity) participating in the plant",
+          "description": "ID of the member unit (entity) of the plant: a generator, or for a HybridPowerPlant also a load or a storage unit",
           "type": "integer"
         },
         "group_index": {
-          "description": "Group number within the plant (shaft, penstock, PCC, or exclusion group, depending on the parent plant's type)",
+          "description": "Group number within the plant (shaft, penstock, PCC, or exclusion group, depending on the parent plant's type). Always 1 for a HybridPowerPlant member, because the plant has one PCC.",
           "type": "integer"
         },
         "plant_id": {
@@ -9595,14 +9750,14 @@
     },
     "PowerLoad": {
       "additionalProperties": false,
-      "description": "A static power load, most commonly used for operational models such as power flow and operational optimizations.\n\nThis load consumes a set amount of power (set by `active_power` for a power flow simulation or a `max_active_power` time series for an operational simulation). For loads that can be compensated for load interruptions through demand response programs, see `InterruptiblePowerLoad`. For voltage-dependent loads used in dynamics modeling, see `StandardLoad`.",
+      "description": "A static power load that consumes a set amount of power.\n\nFor loads that can be compensated for load interruptions through demand response programs, see `InterruptiblePowerLoad`. For voltage-dependent loads used in dynamics modeling, see `StandardLoad`.",
       "properties": {
         "active_power": {
-          "description": "Initial steady-state active power demand. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+          "description": "Active power demand at the operating point that the data describes, for example a power flow case. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
           "type": "number"
         },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -9646,7 +9801,7 @@
           "description": "Unit basis for this component's power-family fields (active/reactive/apparent power, ratings, limits, ramp rates). COMPONENT_BASE: per unit on this component's own base_power. NATURAL_UNITS: the field's physical unit."
         },
         "reactive_power": {
-          "description": "Initial steady-state reactive power demand. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+          "description": "Reactive power demand at the operating point that the data describes, for example a power flow case. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
           "type": "number"
         }
       },
@@ -9944,13 +10099,13 @@
       "type": "object"
     },
     "ProductionVariableCostCurve": {
-      "description": "Variable production cost of a device, selected by `variable_cost_type` between a curve denominated directly in currency (`COST`) and one denominated in fuel with a separate fuel price (`FUEL`).",
+      "description": "Variable production cost of a device, selected by `variable_cost_type` between a curve denominated directly in currency (`COST`) and one denominated in energy input (fuel or heat) with a separate price (`ENERGY_INPUT`).",
       "oneOf": [
         {
           "$ref": "#/$defs/CostCurve"
         },
         {
-          "$ref": "#/$defs/FuelCurve"
+          "$ref": "#/$defs/EnergyInputCurve"
         }
       ],
       "title": "ProductionVariableCostCurve",
@@ -10387,12 +10542,15 @@
       "additionalProperties": false,
       "description": "A renewable (e.g., wind or solar) generator whose output can be curtailed to satisfy power system constraints.\n\nThese generators can also participate in reserves markets, including upwards reserves by proactively curtailing some available power (based on its `max_active_power` time series). Example uses include: a utility-scale wind or solar generator whose PPA allows curtailment. For non-curtailable or must-take renewables, see `RenewableNonDispatch`.\n\nRenewable generators do not have a `max_active_power` parameter, which is instead calculated when calling `get_max_active_power()`.",
       "properties": {
-        "active_power": {
-          "description": "Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-          "type": "number"
+        "active_power_setpoint": {
+          "description": "Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -10435,9 +10593,14 @@
             }
           ]
         },
-        "power_factor": {
-          "description": "Power factor [0, 1] set-point, used in some production cost modeling and in load flow if the unit is connected to a `PQ` bus. Units: 1.",
-          "type": "number"
+        "power_factor_setpoint": {
+          "description": "Power factor setpoint of the unit, in [0, 1]. `null` when the source gives no setpoint. Units: 1.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "power_units": {
           "$ref": "#/$defs/UnitSystem",
@@ -10451,13 +10614,16 @@
           "description": "Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units \u2014 NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
           "type": "number"
         },
-        "reactive_power": {
-          "description": "Initial reactive power set point of the unit, used in some production cost modeling simulations. To set the reactive power in a load flow, use `power_factor`. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "reactive_power_limits": {
           "$ref": "#/$defs/MinMax",
           "description": "Minimum and maximum reactive power limits, used in some production cost model simulations and in power flow if the unit is connected to a `PV` bus. Set to `null` if not applicable. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu ."
+        },
+        "reactive_power_setpoint": {
+          "description": "Reactive power setpoint of the unit. `null` when the source gives no setpoint. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "remote_regulated_bus": {
           "default": null,
@@ -10473,11 +10639,11 @@
         "name",
         "available",
         "bus",
-        "active_power",
-        "reactive_power",
+        "active_power_setpoint",
+        "reactive_power_setpoint",
         "rating",
         "prime_mover_type",
-        "power_factor",
+        "power_factor_setpoint",
         "operation_cost",
         "base_power",
         "power_units"
@@ -10714,12 +10880,15 @@
       "additionalProperties": false,
       "description": "A non-dispatchable (i.e., non-curtailable or must-take) renewable generator.\n\nIts output is equal to its `max_active_power` time series by default. Example use: an aggregation of behind-the-meter distributed energy resources like rooftop solar. For curtailable or downward dispatachable generation, see `RenewableDispatch`.\n\nRenewable generators do not have a `max_active_power` parameter, which is instead calculated when calling `get_max_active_power()`.",
       "properties": {
-        "active_power": {
-          "description": "Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-          "type": "number"
+        "active_power_setpoint": {
+          "description": "Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -10745,9 +10914,14 @@
           "description": "Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.",
           "type": "string"
         },
-        "power_factor": {
-          "description": "Power factor [0, 1] set-point, used in some production cost modeling and in load flow if the unit is connected to a `PQ` bus. Units: 1.",
-          "type": "number"
+        "power_factor_setpoint": {
+          "description": "Power factor setpoint of the unit, in [0, 1]. `null` when the source gives no setpoint. Units: 1.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "power_units": {
           "$ref": "#/$defs/UnitSystem",
@@ -10761,9 +10935,12 @@
           "description": "Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units \u2014 NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
           "type": "number"
         },
-        "reactive_power": {
-          "description": "Initial reactive power set point of the unit, used in some production cost modeling simulations. To set the reactive power in a load flow, use `power_factor`. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
-          "type": "number"
+        "reactive_power_setpoint": {
+          "description": "Reactive power setpoint of the unit. `null` when the source gives no setpoint. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+          "type": [
+            "number",
+            "null"
+          ]
         }
       },
       "required": [
@@ -10771,11 +10948,11 @@
         "name",
         "available",
         "bus",
-        "active_power",
-        "reactive_power",
+        "active_power_setpoint",
+        "reactive_power_setpoint",
         "rating",
         "prime_mover_type",
-        "power_factor",
+        "power_factor_setpoint",
         "base_power",
         "power_units"
       ],
@@ -11576,6 +11753,21 @@
       "title": "SauerPaiMachine",
       "type": "object"
     },
+    "ScalarTimeSeriesReference": {
+      "additionalProperties": false,
+      "description": "Reference to a stored time series of a scalar value.",
+      "properties": {
+        "association_id": {
+          "description": "Store-minted id of the time series association whose values supply this value over time. Resolved against the accompanying time series store on read; minted by that store and meaningful only against it, never assigned by a document producer.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "association_id"
+      ],
+      "title": "ScalarTimeSeriesReference",
+      "type": "object"
+    },
     "Scenarios": {
       "additionalProperties": false,
       "allOf": [
@@ -11800,16 +11992,12 @@
       "additionalProperties": false,
       "description": "A fixed series compensator on an `Arc` (the CIM `SeriesCompensator`): a series capacitor or reactor, or an AC line without charging susceptance, with constant `r` and `x`. `bypassed` shorts the device into a zero-impedance tie; `available = false` takes it out of service. Controllable series devices are not covered.",
       "properties": {
-        "active_power_flow": {
-          "description": "Initial condition of active power flow through the compensator. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "arc": {
           "description": "An `Arc` defining this line `from` a bus `to` another bus.",
           "type": "integer"
         },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -11858,10 +12046,6 @@
           "description": "Third current rating. Units: per power_units \u2014 NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
           "type": "number"
         },
-        "reactive_power_flow": {
-          "description": "Initial condition of reactive power flow through the compensator. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "x": {
           "description": "Series reactance; negative for a capacitor. Units: per parameter_units \u2014 NATURAL_UNITS: ohm, COMPONENT_BASE: pu .",
           "type": "number"
@@ -11871,8 +12055,6 @@
         "id",
         "name",
         "available",
-        "active_power_flow",
-        "reactive_power_flow",
         "arc",
         "r",
         "x",
@@ -11908,7 +12090,7 @@
       "description": "A static power load that can be partially or completed shifted to later time periods.\n\nThese loads are used to model demand response. This load has a target demand profile (set by a `max_active_power` time series for an operational simulation). Load in the profile can be shifted to later time periods to aid in satisfying other system needs; however, any shifted load must be served within a designated time horizon (e.g., 24 hours), which is set by `load_balance_time_horizon`.",
       "properties": {
         "active_power": {
-          "description": "Initial steady state active power demand. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+          "description": "Active power demand at the operating point that the data describes, for example a power flow case. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
           "type": "number"
         },
         "active_power_limits": {
@@ -11916,7 +12098,7 @@
           "description": "Minimum and maximum stable active power levels. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu ."
         },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -11976,7 +12158,7 @@
           "description": "Unit basis for this component's power-family fields (active/reactive/apparent power, ratings, limits, ramp rates). COMPONENT_BASE: per unit on this component's own base_power. NATURAL_UNITS: the field's physical unit."
         },
         "reactive_power": {
-          "description": "Initial steady state reactive power demand. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+          "description": "Reactive power demand at the operating point that the data describes, for example a power flow case. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
           "type": "number"
         }
       },
@@ -12622,11 +12804,6 @@
           "description": "Source Thevenin reactance. Units: per parameter_units \u2014 NATURAL_UNITS: ohm, COMPONENT_BASE: pu .",
           "type": "number"
         },
-        "active_power": {
-          "default": 0.0,
-          "description": "Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "active_power_limits": {
           "$ref": "#/$defs/MinMax",
           "default": {
@@ -12635,8 +12812,15 @@
           },
           "description": "Minimum and maximum stable active power levels. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu ."
         },
+        "active_power_setpoint": {
+          "description": "Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -12743,11 +12927,6 @@
           "$ref": "#/$defs/UnitSystem",
           "description": "Unit basis for this component's power-family fields (active/reactive/apparent power, ratings, limits, ramp rates). COMPONENT_BASE: per unit on this component's own base_power. NATURAL_UNITS: the field's physical unit."
         },
-        "reactive_power": {
-          "default": 0.0,
-          "description": "Initial reactive power set point of the unit. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "reactive_power_limits": {
           "$ref": "#/$defs/MinMax",
           "default": {
@@ -12755,6 +12934,13 @@
             "min": 0.0
           },
           "description": "Minimum and maximum reactive power limits. Set to `null` if not applicable. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu ."
+        },
+        "reactive_power_setpoint": {
+          "description": "Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "remote_regulated_bus": {
           "default": null,
@@ -12771,7 +12957,9 @@
         "available",
         "bus",
         "operation_cost",
-        "power_units"
+        "power_units",
+        "active_power_setpoint",
+        "reactive_power_setpoint"
       ],
       "title": "Source",
       "type": "object"
@@ -12781,7 +12969,7 @@
       "description": "A voltage-dependent ZIP load, most commonly used for dynamics modeling.\n\nA `StandardLoad` breaks the ZIP into three pieces: Z (constant impedance), I (constant current), and P (constant power), according to `P = P_P * V^0 + P_I * V^1 + P_Z * V^2` for active power and `Q = Q_P * V^0 + Q_I * V^1 + Q_Z * V^2` for reactive power. (Voltage V is in per unit.)\n\nFor an alternative exponential formulation of the ZIP model, see `ExponentialLoad`. For a simpler load model with no voltage dependency, see `PowerLoad`.",
       "properties": {
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -13131,6 +13319,29 @@
           "if": {
             "properties": {
               "control_mode": {
+                "const": "FIXED"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "admittance_setting": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        {
+          "else": {
+            "properties": {
+              "voltage_limits": {
+                "type": "null"
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "control_mode": {
                 "enum": [
                   "DISCRETE_VOLTAGE",
                   "CONTINUOUS_VOLTAGE"
@@ -13153,6 +13364,13 @@
           }
         },
         {
+          "else": {
+            "properties": {
+              "reactive_power_range_limits": {
+                "type": "null"
+              }
+            }
+          },
           "if": {
             "properties": {
               "control_mode": {
@@ -13180,7 +13398,7 @@
           }
         }
       ],
-      "description": "A switched admittance, with discrete steps to adjust the admittance.\n\nMost often used in power flow studies, iterating over the steps to see impacts of admittance on the results. Total admittance is `number_engaged` * `Y_increase`, unless `solved_admittance` is set, in which case that value is the effective admittance. There is no fixed base admittance: a PSS/E SWITCHED SHUNT record carries only BINIT and the per-block increments.",
+      "description": "A switched admittance, with discrete steps to adjust the admittance.\n\nMost often used in power flow studies. `admittance_setting` is the as-set admittance; the blocks give the available steps through `number_of_steps` and `Y_increase`. There is no fixed base admittance: a PSS/E SWITCHED SHUNT record carries only BINIT and the per-block increments.",
       "properties": {
         "Y_increase": {
           "description": "Vector with admittance increment step for each adjustable shunt block. For example, `Y_increase[2]` is the complex admittance increment for each step at block 2. Units: per admittance_units \u2014 NATURAL_UNITS: S, COMPONENT_MVAR: MVAr .",
@@ -13189,13 +13407,20 @@
           },
           "type": "array"
         },
+        "admittance_setting": {
+          "description": "As-set switched shunt admittance (PSS/E BINIT). In `FIXED` mode it is the locked value and must not be null; in the control modes it is the start position. `null` only when the source gives no as-set value; the start position is then `number_engaged` * `Y_increase`. The solved admittance is an output. Units: per admittance_units \u2014 NATURAL_UNITS: S, COMPONENT_MVAR: MVAr .",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "admittance_units": {
           "$ref": "#/$defs/ShuntAdmittanceUnitBasis",
           "default": "COMPONENT_MVAR",
           "description": "Unit basis for the shunt admittance fields. COMPONENT_MVAR is PSS/E RAW native (Mvar/MW at unity voltage)."
         },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "bus": {
@@ -13223,7 +13448,7 @@
           "type": "string"
         },
         "number_engaged": {
-          "description": "Vector with the number of steps currently engaged (switched in) for each adjustable shunt block. For example, `number_engaged[2]` is the number of steps in service at block 2, and cannot exceed `number_of_steps[2]`.",
+          "description": "Vector with the as-set number of steps engaged (switched in) for each adjustable shunt block; under control it is the start position. For example, `number_engaged[2]` is the number of steps in service at block 2, and cannot exceed `number_of_steps[2]`. The solved steps are an output.",
           "items": {
             "type": "integer"
           },
@@ -13237,7 +13462,14 @@
           "type": "array"
         },
         "reactive_power_range_limits": {
-          "$ref": "#/$defs/MinMax",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MinMax"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "description": "Regulated reactive-power band (PSS/E VSWLO/VSWHI) as a fraction of the regulated device's reactive power range, the plant, converter or FACTS shunt at the regulated bus; 0.2 to 0.8 means 20 to 80 percent of that device's Qmin-to-Qmax span. `null` unless `control_mode` selects it. Units: 1."
         },
         "remote_regulated_bus": {
@@ -13248,15 +13480,15 @@
             "null"
           ]
         },
-        "solved_admittance": {
-          "description": "Solved-case switched shunt admittance (PSS/E BINIT); when present it is the shunt's effective admittance, used in place of `number_engaged` * `Y_increase`. Units: per admittance_units \u2014 NATURAL_UNITS: S, COMPONENT_MVAR: MVAr .",
-          "type": [
-            "number",
-            "null"
-          ]
-        },
         "voltage_limits": {
-          "$ref": "#/$defs/MinMax",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MinMax"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "description": "Regulated-voltage band (PSS/E VSWLO/VSWHI) at the regulated bus, per unit of its base voltage. `null` unless `control_mode` selects it. Units: pu."
         }
       },
@@ -13264,7 +13496,8 @@
         "id",
         "name",
         "available",
-        "bus"
+        "bus",
+        "admittance_setting"
       ],
       "title": "SwitchedAdmittance",
       "type": "object"
@@ -13286,6 +13519,60 @@
     },
     "SynchronousCondenser": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "control_mode": {
+                "const": "FIXED"
+              }
+            },
+            "required": [
+              "control_mode"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reactive_power_setpoint": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        {
+          "else": {
+            "properties": {
+              "reactive_power_range_limits": {
+                "type": "null"
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "control_mode": {
+                "enum": [
+                  "REACTIVE_PLANT",
+                  "REACTIVE_VSC",
+                  "REACTIVE_FACTS"
+                ]
+              }
+            },
+            "required": [
+              "control_mode"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reactive_power_range_limits": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "reactive_power_range_limits"
+            ]
+          }
+        }
+      ],
       "description": "A Synchronous Machine connected to the system to provide inertia or reactive power support.",
       "properties": {
         "active_power_losses": {
@@ -13294,7 +13581,7 @@
           "type": "number"
         },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -13304,6 +13591,11 @@
         "bus": {
           "description": "ID of the bus that this component is connected to.",
           "type": "integer"
+        },
+        "control_mode": {
+          "$ref": "#/$defs/SynchronousCondenserControlMode",
+          "default": "UNDEFINED",
+          "description": "Synchronous condenser control mode. `FIXED` uses `reactive_power_setpoint`, `VOLTAGE` uses the `voltage_setpoint` of the regulated bus, and the reactive modes use `reactive_power_range_limits`; `UNDEFINED` uses none of them."
         },
         "dynamic_injector": {
           "description": "ID of the corresponding dynamic injection device, if any.",
@@ -13328,17 +13620,31 @@
           "description": "Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units \u2014 NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
           "type": "number"
         },
-        "reactive_power": {
-          "description": "Initial reactive power set point of the unit. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "reactive_power_limits": {
           "$ref": "#/$defs/MinMax",
           "description": "Minimum and maximum reactive power limits. Set to `null` if not applicable. in psy5 a required param with an option to be nothing. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu ."
         },
+        "reactive_power_range_limits": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MinMax"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Regulated reactive-power band as a fraction of the regulated device's reactive power range, the plant, converter or FACTS device at the regulated bus; 0.2 to 0.8 means 20 to 80 percent of that device's Qmin-to-Qmax span. `null` unless `control_mode` selects it. Units: 1."
+        },
+        "reactive_power_setpoint": {
+          "description": "Reactive power injection held when `control_mode` is `FIXED`, where it must not be null. Under `VOLTAGE` and the reactive modes the delivered reactive power is an output. `null` when the input data gives no setpoint. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "remote_regulated_bus": {
           "default": null,
-          "description": "ID of the bus whose voltage this device regulates, to the `voltage_setpoint` of that bus, while the device regulates voltage; null regulates the bus this device is connected to. A value equal to `bus` is invalid.",
+          "description": "ID of the bus this condenser regulates: under `VOLTAGE`, the bus whose voltage it holds at the `voltage_setpoint` of that bus; under the reactive modes, the bus of the device whose reactive quantity it regulates. null means the bus this condenser is connected to. A value equal to `bus` is invalid.",
           "type": [
             "integer",
             "null"
@@ -13350,13 +13656,26 @@
         "name",
         "bus",
         "available",
-        "reactive_power",
+        "reactive_power_setpoint",
         "rating",
         "base_power",
         "power_units"
       ],
       "title": "SynchronousCondenser",
       "type": "object"
+    },
+    "SynchronousCondenserControlMode": {
+      "description": "Control mode of a synchronous condenser. `UNDEFINED` leaves the mode unspecified; `FIXED` holds the reactive power at `reactive_power_setpoint`. `VOLTAGE` holds the voltage magnitude of the regulated bus at the `voltage_setpoint` of that bus. `REACTIVE_PLANT`, `REACTIVE_VSC` and `REACTIVE_FACTS` regulate a plant's, a voltage-source-converter terminal's, or a FACTS device's reactive quantity at the regulated bus and use `reactive_power_range_limits`.",
+      "enum": [
+        "UNDEFINED",
+        "FIXED",
+        "VOLTAGE",
+        "REACTIVE_PLANT",
+        "REACTIVE_VSC",
+        "REACTIVE_FACTS"
+      ],
+      "title": "SynchronousCondenserControlMode",
+      "type": "string"
     },
     "TGFixed": {
       "additionalProperties": false,
@@ -13510,16 +13829,12 @@
       "additionalProperties": false,
       "description": "A High Voltage DC transmission line for modeling DC transmission networks.\n\nThis line must be connected to a `DCBus` on each end. It uses a T-Model of the line impedance. This is suitable for operational simulations with a multi-terminal DC network. This line has no independent per-component power base, so its power fields are always natural units. Impedance, voltage, and voltage-droop fields are natural units only: there is no conventional DC base voltage from which to per-unitize them.",
       "properties": {
-        "active_power_flow": {
-          "description": "Initial condition of active power flow on the line. Units: MW.",
-          "type": "number"
-        },
         "arc": {
           "description": "An `Arc` defining this line `from` a bus `to` another bus.",
           "type": "integer"
         },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_current": {
@@ -13555,7 +13870,6 @@
         "id",
         "name",
         "available",
-        "active_power_flow",
         "arc",
         "r",
         "base_current",
@@ -13651,16 +13965,19 @@
       "additionalProperties": false,
       "description": "A thermal generator, such as a fossil fuel or nuclear generator, that can start-up again from a *hot*, *warm*, or *cold* state.\n\n`ThermalMultiStart` has a detailed representation of the start-up process based on the time elapsed since the last shut down, as well as a detailed shut-down process. The model is based on \"Tight and Compact MILP Formulation for the Thermal Unit Commitment Problem.\". For a simplified representation of the start-up and shut-down processes, see `ThermalStandard`.",
       "properties": {
-        "active_power": {
-          "description": "Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "active_power_limits": {
           "$ref": "#/$defs/MinMax",
           "description": "Minimum and maximum stable active power levels. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu ."
         },
+        "active_power_setpoint": {
+          "description": "Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -13732,13 +14049,16 @@
           "description": "Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units \u2014 NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
           "type": "number"
         },
-        "reactive_power": {
-          "description": "Initial reactive power set point of the unit. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "reactive_power_limits": {
           "$ref": "#/$defs/MinMax",
           "description": "Minimum and maximum reactive power limits. Set to `null` if not applicable. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu ."
+        },
+        "reactive_power_setpoint": {
+          "description": "Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "remote_regulated_bus": {
           "default": null,
@@ -13780,8 +14100,8 @@
         "available",
         "status",
         "bus",
-        "active_power",
-        "reactive_power",
+        "active_power_setpoint",
+        "reactive_power_setpoint",
         "rating",
         "prime_mover_type",
         "fuel",
@@ -13817,16 +14137,19 @@
       "additionalProperties": false,
       "description": "A thermal generator, such as a fossil fuel and nuclear generator.\n\nThis is a standard representation with options to include a minimum up time, minimum down time, and ramp limits. For a more detailed representation of the start-up and shut-down processes, including hot starts, see `ThermalMultiStart`.",
       "properties": {
-        "active_power": {
-          "description": "Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "active_power_limits": {
           "$ref": "#/$defs/MinMax",
           "description": "Minimum and maximum stable active power levels. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu ."
         },
+        "active_power_setpoint": {
+          "description": "Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -13896,13 +14219,16 @@
           "description": "Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units \u2014 NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
           "type": "number"
         },
-        "reactive_power": {
-          "description": "Initial reactive power set point of the unit. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "reactive_power_limits": {
           "$ref": "#/$defs/MinMax",
           "description": "Minimum and maximum reactive power limits. Set to `null` if not applicable. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu ."
+        },
+        "reactive_power_setpoint": {
+          "description": "Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "remote_regulated_bus": {
           "default": null,
@@ -13936,8 +14262,8 @@
         "available",
         "status",
         "bus",
-        "active_power",
-        "reactive_power",
+        "active_power_setpoint",
+        "reactive_power_setpoint",
         "rating",
         "active_power_limits",
         "operation_cost",
@@ -14135,14 +14461,14 @@
           "type": "string"
         }
       ],
-      "description": "One feature value. Four kinds, matching the backing store's feature-value type: int, float, bool, str. `anyOf` rather than `oneOf` is required, not stylistic: JSON Schema's `integer` is a subset of `number`, so an integer instance matches both branches and `oneOf` \u2014 which demands exactly one match \u2014 would reject every integer feature. A float feature is compared and hashed by its bit pattern rather than by IEEE comparison, so 0.0 and -0.0 are two different series; NaN and negative zero are rejected on write because the catalog cannot store either faithfully.",
+      "description": "One feature value. Four kinds, matching the backing store's feature-value type: int, float, bool, str. An int feature is written as a JSON number without a fractional part or exponent (for example, 2030). A float feature is written with a fractional part or exponent (for example, 2030.0 or 2.03e3). The spelling of numeric feature tokens is part of the wire contract and must be preserved by tools: feature values must not be reformatted or canonicalized. `anyOf` rather than `oneOf` is required, not stylistic: JSON Schema's `integer` is a subset of `number`, so an integer instance matches both branches and `oneOf` \u2014 which demands exactly one match \u2014 would reject every integer feature. A float feature is compared and hashed by its bit pattern rather than by IEEE comparison, so 0.0 and -0.0 are two different series; NaN and negative zero are rejected on write because the catalog cannot store either faithfully.",
       "title": "TimeSeriesFeatureValue"
     },
     "TimeSeriesFeatures": {
       "additionalProperties": {
         "$ref": "#/$defs/TimeSeriesFeatureValue"
       },
-      "description": "User-defined key/value tags forming part of a series' identity. A map, matching the backing store's feature-map type (a BTreeMap whose sort order is load-bearing, because the hash of the feature map keys the catalog's uniqueness index). The excluded property names each already name a field of a time series or of the tuple that addresses one: consumers routinely spread a feature map into keyword arguments, where a feature called `name` or `resolution` would shadow the real field and silently change what a query means. The comparison is exact and case-sensitive \u2014 `resolution` is reserved, `Resolution` is not.",
+      "description": "User-defined key/value tags forming part of a series' identity. A map, matching the backing store's feature-map type (a BTreeMap whose sort order is load-bearing, because the hash of the feature map keys the catalog's uniqueness index). The excluded property names each already name a field of a time series or of the tuple that addresses one: consumers routinely spread a feature map into keyword arguments, where a feature called `name` or `resolution` would shadow the real field and silently change what a query means. The comparison is exact and case-sensitive \u2014 `resolution` is reserved, `Resolution` is not. Numeric feature values use their JSON token spelling to distinguish int from float: integers have neither a fractional part nor an exponent, while floats have a fractional part or an exponent. Tools must preserve this spelling and must not reformat or canonicalize feature values.",
       "propertyNames": {
         "not": {
           "enum": [
@@ -14393,6 +14719,85 @@
           }
         },
         {
+          "else": {
+            "properties": {
+              "tap_ratio_limits": {
+                "type": "null"
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "control_objective": {
+                "enum": [
+                  "FIXED",
+                  "VOLTAGE",
+                  "VOLTAGE_DISABLED",
+                  "REACTIVE_POWER_FLOW",
+                  "REACTIVE_POWER_FLOW_DISABLED",
+                  "CONTROL_OF_DC_LINE",
+                  "CONTROL_OF_DC_LINE_DISABLED"
+                ]
+              }
+            },
+            "required": [
+              "control_objective"
+            ]
+          },
+          "then": {
+            "properties": {
+              "tap_ratio_limits": {
+                "default": {
+                  "max": 1.1,
+                  "min": 0.9
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "else": {
+            "properties": {
+              "phase_angle_limits": {
+                "type": "null"
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "control_objective": {
+                "enum": [
+                  "ACTIVE_POWER_FLOW",
+                  "ACTIVE_POWER_FLOW_DISABLED",
+                  "ASYMMETRIC_ACTIVE_POWER_FLOW",
+                  "ASYMMETRIC_ACTIVE_POWER_FLOW_DISABLED"
+                ]
+              }
+            },
+            "required": [
+              "control_objective"
+            ]
+          },
+          "then": {
+            "properties": {
+              "phase_angle_limits": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "phase_angle_limits"
+            ]
+          }
+        },
+        {
+          "else": {
+            "properties": {
+              "controlled_voltage_limits": {
+                "type": "null"
+              }
+            }
+          },
           "if": {
             "properties": {
               "control_objective": {
@@ -14411,13 +14816,6 @@
             "properties": {
               "controlled_voltage_limits": {
                 "type": "object"
-              },
-              "tap_ratio_limits": {
-                "default": {
-                  "max": 1.1,
-                  "min": 0.9
-                },
-                "type": "object"
               }
             },
             "required": [
@@ -14426,6 +14824,13 @@
           }
         },
         {
+          "else": {
+            "properties": {
+              "controlled_reactive_power_flow_limits": {
+                "type": "null"
+              }
+            }
+          },
           "if": {
             "properties": {
               "control_objective": {
@@ -14443,13 +14848,6 @@
             "properties": {
               "controlled_reactive_power_flow_limits": {
                 "type": "object"
-              },
-              "tap_ratio_limits": {
-                "default": {
-                  "max": 1.1,
-                  "min": 0.9
-                },
-                "type": "object"
               }
             },
             "required": [
@@ -14458,42 +14856,19 @@
           }
         },
         {
+          "else": {
+            "properties": {
+              "controlled_active_power_flow_limits": {
+                "type": "null"
+              }
+            }
+          },
           "if": {
             "properties": {
               "control_objective": {
                 "enum": [
                   "CONTROL_OF_DC_LINE",
-                  "CONTROL_OF_DC_LINE_DISABLED"
-                ]
-              }
-            },
-            "required": [
-              "control_objective"
-            ]
-          },
-          "then": {
-            "properties": {
-              "controlled_active_power_flow_limits": {
-                "type": "object"
-              },
-              "tap_ratio_limits": {
-                "default": {
-                  "max": 1.1,
-                  "min": 0.9
-                },
-                "type": "object"
-              }
-            },
-            "required": [
-              "controlled_active_power_flow_limits"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "control_objective": {
-                "enum": [
+                  "CONTROL_OF_DC_LINE_DISABLED",
                   "ACTIVE_POWER_FLOW",
                   "ACTIVE_POWER_FLOW_DISABLED",
                   "ASYMMETRIC_ACTIVE_POWER_FLOW",
@@ -14509,13 +14884,9 @@
             "properties": {
               "controlled_active_power_flow_limits": {
                 "type": "object"
-              },
-              "phase_angle_limits": {
-                "type": "object"
               }
             },
             "required": [
-              "phase_angle_limits",
               "controlled_active_power_flow_limits"
             ]
           }
@@ -14523,14 +14894,9 @@
       ],
       "description": "The data defining one modeled arc of a transformer.\n\nA `TwoWindingTransformer` has one circuit; a `ThreeWindingTransformer` has three, each connecting a terminal bus to the star bus. Circuit `available` is the single source of truth for availability; the owning transformer derives its availability from its circuits. `r`/`x` are the circuit impedance (for a two-winding transformer, the series impedance; for a three-winding transformer, the star-leg equivalent), in pu (device base) on `base_power` referenced to `base_voltage_primary`. Tap-changer / phase-shifter control is described by the flat control fields: `control_objective = UNDEFINED` means the circuit has no control block. Each objective selects exactly one actuator band (`tap_ratio_limits` or `phase_angle_limits`) and one target band (`controlled_voltage_limits`, `controlled_reactive_power_flow_limits` or `controlled_active_power_flow_limits`); every other band is `null`. For a `TwoWindingTransformer`, the single circuit's `base_power` is the transformer's device base.",
       "properties": {
-        "active_power_flow": {
-          "default": 0.0,
-          "description": "Initial condition of active power flow through this circuit. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "alpha": {
           "default": 0.0,
-          "description": "Initial condition of phase shift across this circuit. Units: rad.",
+          "description": "Phase shift across this circuit. When `control_objective` moves the phase angle, this is the start position; the solved phase shift is an output. Units: rad.",
           "type": "number"
         },
         "arc": {
@@ -14560,15 +14926,36 @@
           "description": "Tap-changer / phase-shifter control objective (PSS/E COD). `UNDEFINED` means this circuit has no control block."
         },
         "controlled_active_power_flow_limits": {
-          "$ref": "#/$defs/MinMax",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MinMax"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "description": "Regulated active-power-flow target band (PSS/E VMA/VMI). `null` unless `control_objective` selects it. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu ."
         },
         "controlled_reactive_power_flow_limits": {
-          "$ref": "#/$defs/MinMax",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MinMax"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "description": "Regulated reactive-power-flow target band (PSS/E VMA/VMI). `null` unless `control_objective` selects it. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu ."
         },
         "controlled_voltage_limits": {
-          "$ref": "#/$defs/MinMax",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MinMax"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "description": "Regulated-voltage target band (PSS/E VMA/VMI), per unit of the regulated bus's base voltage. `null` unless `control_objective` selects it. Units: pu."
         },
         "id": {
@@ -14590,7 +14977,14 @@
           "description": "Unit basis for this circuit's impedance fields (r, x)."
         },
         "phase_angle_limits": {
-          "$ref": "#/$defs/MinMax",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MinMax"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "description": "Phase-shift actuator band (PSS/E RMA/RMI when the objective moves the angle). `null` unless `control_objective` selects it. Units: rad."
         },
         "power_units": {
@@ -14614,11 +15008,6 @@
           "description": "Emergency thermal rating (Rate C in PSS/E), the highest flow allowed for a brief period. Absent means no emergency rating. Units: per power_units \u2014 NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
           "type": "number"
         },
-        "reactive_power_flow": {
-          "default": 0.0,
-          "description": "Initial condition of reactive power flow through this circuit. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "regulated_bus": {
           "default": null,
           "description": "ID of the bus whose voltage this circuit's tap changer regulates (PSS/E CONT), within `controlled_voltage_limits`. It may be an end of `arc` or a remote bus. Used only when `control_objective` is `VOLTAGE` or `VOLTAGE_DISABLED`; null otherwise, or when no regulated bus is stated.",
@@ -14634,11 +15023,18 @@
         },
         "tap": {
           "default": 1.0,
-          "description": "Normalized tap changer position for voltage control, varying between 0 and 2, with 1 centered at the nominal voltage. Units: 1.",
+          "description": "Normalized tap ratio, varying between 0 and 2, with 1 centered at the nominal voltage. When `control_objective` moves the tap, this is the start position; the solved position is an output. Units: 1.",
           "type": "number"
         },
         "tap_ratio_limits": {
-          "$ref": "#/$defs/MinMax",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MinMax"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "description": "Tap-ratio actuator band (PSS/E RMA/RMI) when `control_objective` moves the tap; `null` otherwise. Under the tap-moving objectives it may be omitted and then defaults to 0.9 to 1.1, PSS/E's own RMI/RMA defaults, which is why it is the one band the conditional blocks do not require. Units: 1."
         },
         "x": {
@@ -14695,7 +15091,7 @@
           "description": "Minimum and maximum active power flow limits on the interface. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu ."
         },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -14755,6 +15151,28 @@
       "title": "TurbinePump",
       "type": "object"
     },
+    "TurbinePumpEfficiency": {
+      "additionalProperties": false,
+      "description": "A pair of efficiencies, one for the turbine (generating) mode and one for the pump (charging) mode of a pumped hydro unit. Each is a fraction in (0, 1.0]: a zero efficiency is rejected.",
+      "properties": {
+        "pump": {
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "type": "number"
+        },
+        "turbine": {
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "type": "number"
+        }
+      },
+      "required": [
+        "turbine",
+        "pump"
+      ],
+      "title": "TurbinePumpEfficiency",
+      "type": "object"
+    },
     "TwoDimensionalFunctionPoint": {
       "additionalProperties": false,
       "description": "A single point, given as its `x` and `y` coordinates.",
@@ -14779,8 +15197,8 @@
       "additionalProperties": false,
       "description": "A High Voltage DC line, which must be connected to an ACBus on each end. This model is appropriate for operational simulations with a linearized DC power flow approximation with losses proportional to the power flow. For modeling a DC network, see TModelHVDCLine.",
       "properties": {
-        "active_power_flow": {
-          "description": "Initial condition of active power flow on the line. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+        "active_power_setpoint": {
+          "description": "Scheduled active power transfer from the `from` bus to the `to` bus. The solved from and to flows and the loss are outputs. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
           "type": "number"
         },
         "arc": {
@@ -14788,7 +15206,7 @@
           "type": "integer"
         },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -14840,7 +15258,7 @@
         "id",
         "name",
         "available",
-        "active_power_flow",
+        "active_power_setpoint",
         "rating",
         "arc",
         "reactive_power_limits_from",
@@ -14855,6 +15273,13 @@
       "additionalProperties": false,
       "allOf": [
         {
+          "else": {
+            "properties": {
+              "power_transfer_setpoint": {
+                "type": "null"
+              }
+            }
+          },
           "if": {
             "properties": {
               "control_mode": {
@@ -14877,6 +15302,13 @@
           }
         },
         {
+          "else": {
+            "properties": {
+              "current_transfer_setpoint": {
+                "type": "null"
+              }
+            }
+          },
           "if": {
             "properties": {
               "control_mode": {
@@ -14901,16 +15333,12 @@
       ],
       "description": "A Non-Capacitor Line Commutated Converter (LCC)-HVDC transmission line. As implemented in PSS/E. Impedance, voltage, and voltage-droop fields are natural units only: there is no conventional DC base voltage from which to per-unitize them.",
       "properties": {
-        "active_power_flow": {
-          "description": "Initial condition of active power flow on the line. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "arc": {
           "description": "An Arc defining this line `from` a rectifier bus `to` an inverter bus. The rectifier bus must be specified in the `from` bus and inverter bus in the `to` bus.",
           "type": "integer"
         },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -14951,11 +15379,6 @@
           "description": "Commutating inverter capacitor reactance magnitude per bridge. Units: ohm.",
           "type": "number"
         },
-        "inverter_extinction_angle": {
-          "default": 0.0,
-          "description": "Inverter extinction angle (gamma). Units: rad.",
-          "type": "number"
-        },
         "inverter_extinction_angle_limits": {
           "$ref": "#/$defs/MinMax",
           "description": "Minimum and maximum inverter extinction angle (gamma). Units: rad."
@@ -14974,7 +15397,7 @@
         },
         "inverter_tap_setting": {
           "default": 1.0,
-          "description": "Inverter transformer tap setting. Units: 1.",
+          "description": "Inverter transformer tap. A solve uses it as the start position; the solved tap is an output. Units: 1.",
           "type": "number"
         },
         "inverter_tap_step": {
@@ -15075,11 +15498,6 @@
           "description": "Commutating rectifier capacitor reactance magnitude per bridge. Units: ohm.",
           "type": "number"
         },
-        "rectifier_delay_angle": {
-          "default": 0.0,
-          "description": "Rectifier firing delay angle (alpha). Units: rad.",
-          "type": "number"
-        },
         "rectifier_delay_angle_limits": {
           "$ref": "#/$defs/MinMax",
           "description": "Minimum and maximum rectifier firing delay angle (alpha). Units: rad."
@@ -15098,7 +15516,7 @@
         },
         "rectifier_tap_setting": {
           "default": 1.0,
-          "description": "Rectifier transformer tap setting. Units: 1.",
+          "description": "Rectifier transformer tap. A solve uses it as the start position; the solved tap is an output. Units: 1.",
           "type": "number"
         },
         "rectifier_tap_step": {
@@ -15130,7 +15548,6 @@
         "name",
         "available",
         "arc",
-        "active_power_flow",
         "rating",
         "r",
         "scheduled_dc_voltage",
@@ -15154,6 +15571,13 @@
       "additionalProperties": false,
       "allOf": [
         {
+          "else": {
+            "properties": {
+              "dc_power_setpoint_from": {
+                "type": "null"
+              }
+            }
+          },
           "if": {
             "properties": {
               "dc_control_from": {
@@ -15176,6 +15600,13 @@
           }
         },
         {
+          "else": {
+            "properties": {
+              "dc_voltage_setpoint_from": {
+                "type": "null"
+              }
+            }
+          },
           "if": {
             "properties": {
               "dc_control_from": {
@@ -15201,10 +15632,17 @@
           }
         },
         {
+          "else": {
+            "properties": {
+              "power_factor_setpoint_from": {
+                "type": "null"
+              }
+            }
+          },
           "if": {
             "properties": {
               "ac_control_from": {
-                "const": "AC_REACTIVE_POWER"
+                "const": "AC_POWER_FACTOR"
               }
             },
             "required": [
@@ -15223,6 +15661,42 @@
           }
         },
         {
+          "else": {
+            "properties": {
+              "reactive_power_setpoint_from": {
+                "type": "null"
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "ac_control_from": {
+                "const": "AC_REACTIVE_POWER"
+              }
+            },
+            "required": [
+              "ac_control_from"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reactive_power_setpoint_from": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "reactive_power_setpoint_from"
+            ]
+          }
+        },
+        {
+          "else": {
+            "properties": {
+              "dc_power_setpoint_to": {
+                "type": "null"
+              }
+            }
+          },
           "if": {
             "properties": {
               "dc_control_to": {
@@ -15245,6 +15719,13 @@
           }
         },
         {
+          "else": {
+            "properties": {
+              "dc_voltage_setpoint_to": {
+                "type": "null"
+              }
+            }
+          },
           "if": {
             "properties": {
               "dc_control_to": {
@@ -15270,10 +15751,17 @@
           }
         },
         {
+          "else": {
+            "properties": {
+              "power_factor_setpoint_to": {
+                "type": "null"
+              }
+            }
+          },
           "if": {
             "properties": {
               "ac_control_to": {
-                "const": "AC_REACTIVE_POWER"
+                "const": "AC_POWER_FACTOR"
               }
             },
             "required": [
@@ -15290,28 +15778,53 @@
               "power_factor_setpoint_to"
             ]
           }
+        },
+        {
+          "else": {
+            "properties": {
+              "reactive_power_setpoint_to": {
+                "type": "null"
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "ac_control_to": {
+                "const": "AC_REACTIVE_POWER"
+              }
+            },
+            "required": [
+              "ac_control_to"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reactive_power_setpoint_to": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "reactive_power_setpoint_to"
+            ]
+          }
         }
       ],
       "description": "A High Voltage Voltage-Source Converter DC line, which must be connected to an ACBus on each end. This model is appropriate for operational simulations with a linearized DC power flow approximation with losses using a voltage-current model. For modeling a DC network, see TModelHVDCLine. Impedance, voltage, and voltage-droop fields are natural units only: there is no conventional DC base voltage from which to per-unitize them.",
       "properties": {
         "ac_control_from": {
           "$ref": "#/$defs/VSCACControlModes",
-          "description": "AC-side control mode of the `from` converter. No default: an in-service converter always controls something on each side, so the mode is supplied explicitly."
+          "description": "AC-side control mode of the `from` converter. `UNDEFINED` when the input data gives no mode; then no mode-selected setpoint is required."
         },
         "ac_control_to": {
           "$ref": "#/$defs/VSCACControlModes",
-          "description": "AC-side control mode of the `to` converter. No default: an in-service converter always controls something on each side, so the mode is supplied explicitly."
-        },
-        "active_power_flow": {
-          "description": "Initial condition of active power flowing from the from-bus to the to-bus in DC. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-          "type": "number"
+          "description": "AC-side control mode of the `to` converter. `UNDEFINED` when the input data gives no mode; then no mode-selected setpoint is required."
         },
         "arc": {
           "description": "An Arc defining this line `from` a bus `to` another bus.",
           "type": "integer"
         },
         "available": {
-          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
           "type": "boolean"
         },
         "base_power": {
@@ -15350,16 +15863,11 @@
         },
         "dc_control_from": {
           "$ref": "#/$defs/VSCDCControlModes",
-          "description": "DC-side control mode of the `from` converter. No default: an in-service converter always controls something on each side, so the mode is supplied explicitly."
+          "description": "DC-side control mode of the `from` converter. `UNDEFINED` when the input data gives no mode; then no mode-selected setpoint is required."
         },
         "dc_control_to": {
           "$ref": "#/$defs/VSCDCControlModes",
-          "description": "DC-side control mode of the `to` converter. No default: an in-service converter always controls something on each side, so the mode is supplied explicitly."
-        },
-        "dc_current": {
-          "default": 0.0,
-          "description": "DC current on the converter flowing in the DC line, from `from` bus to `to` bus. Units: kA.",
-          "type": "number"
+          "description": "DC-side control mode of the `to` converter. `UNDEFINED` when the input data gives no mode; then no mode-selected setpoint is required."
         },
         "dc_power_setpoint_from": {
           "description": "Active-power order of the `from` bus converter, used when `dc_control_from` is `DC_POWER`; `null` otherwise. Positive means the converter supplies power to the AC network; negative means it withdraws power from it. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
@@ -15427,7 +15935,7 @@
           "description": "Operator-set minimum and maximum flow in each direction, applied in addition to `rating`. Absent means no operational limit. Units: per power_units \u2014 NATURAL_UNITS: MW, COMPONENT_BASE: pu ."
         },
         "power_factor_setpoint_from": {
-          "description": "Power-factor setpoint of the `from` bus converter, used when `ac_control_from` is `AC_REACTIVE_POWER`; `null` otherwise. Units: 1.",
+          "description": "Target power factor of the `from` converter AC injection, required when `ac_control_from` is `AC_POWER_FACTOR`; `null` otherwise. Units: 1.",
           "maximum": 1.0,
           "minimum": -1.0,
           "type": [
@@ -15436,7 +15944,7 @@
           ]
         },
         "power_factor_setpoint_to": {
-          "description": "Power-factor setpoint of the `to` bus converter, used when `ac_control_to` is `AC_REACTIVE_POWER`; `null` otherwise. Units: 1.",
+          "description": "Target power factor of the `to` converter AC injection, required when `ac_control_to` is `AC_POWER_FACTOR`; `null` otherwise. Units: 1.",
           "maximum": 1.0,
           "minimum": -1.0,
           "type": [
@@ -15485,11 +15993,6 @@
           "description": "Converter rating in the `to` bus. Absent means the converter imposes no limit beyond `rating`. Units: per power_units \u2014 NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
           "type": "number"
         },
-        "reactive_power_from": {
-          "default": 0.0,
-          "description": "Initial condition of reactive power flowing into the from-bus. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
-          "type": "number"
-        },
         "reactive_power_limits_from": {
           "$ref": "#/$defs/MinMax",
           "default": {
@@ -15506,10 +16009,19 @@
           },
           "description": "Limits on the Reactive Power at the `to` side. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu ."
         },
-        "reactive_power_to": {
-          "default": 0.0,
-          "description": "Initial condition of reactive power flowing into the to-bus. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
-          "type": "number"
+        "reactive_power_setpoint_from": {
+          "description": "Reactive power setpoint of the `from` converter, injected into the `from` bus. Required when `ac_control_from` is `AC_REACTIVE_POWER`; `null` otherwise. The solved reactive power is an output. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reactive_power_setpoint_to": {
+          "description": "Reactive power setpoint of the `to` converter, injected into the `to` bus. Required when `ac_control_to` is `AC_REACTIVE_POWER`; `null` otherwise. The solved reactive power is an output. Units: per power_units \u2014 NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "remote_regulated_bus_from": {
           "default": null,
@@ -15549,10 +16061,13 @@
         "name",
         "available",
         "arc",
-        "active_power_flow",
         "rating",
         "base_power",
-        "power_units"
+        "power_units",
+        "dc_control_from",
+        "ac_control_from",
+        "dc_control_to",
+        "ac_control_to"
       ],
       "title": "TwoTerminalVSCLine",
       "type": "object"
@@ -15640,17 +16155,20 @@
       "type": "object"
     },
     "VSCACControlModes": {
-      "description": "AC-side control mode of a voltage-source-converter (VSC) terminal. AC_REACTIVE_POWER: converter controls reactive power / fixed power factor. AC_VOLTAGE: converter holds the voltage magnitude of its regulated AC bus at the `voltage_setpoint` of that bus.",
+      "description": "AC-side control mode of a voltage-source-converter (VSC) terminal. UNDEFINED: the input data gives no mode, and no mode-selected setpoint is required. AC_REACTIVE_POWER: converter holds its reactive power injection at its reactive power setpoint. AC_POWER_FACTOR: converter holds the power factor of its AC injection at its power factor setpoint. AC_VOLTAGE: converter holds the voltage magnitude of its regulated AC bus at the `voltage_setpoint` of that bus.",
       "enum": [
+        "UNDEFINED",
         "AC_REACTIVE_POWER",
+        "AC_POWER_FACTOR",
         "AC_VOLTAGE"
       ],
       "title": "VSCACControlModes",
       "type": "string"
     },
     "VSCDCControlModes": {
-      "description": "DC-side control mode of a voltage-source-converter (VSC) terminal. DC_POWER: converter controls active power transferred to the DC side. DC_VOLTAGE: converter controls the DC-side voltage. DC_VOLTAGE_DROOP: P-Vdc droop, V_dc = dc_setpoint - droop_gain * P_c.",
+      "description": "DC-side control mode of a voltage-source-converter (VSC) terminal. UNDEFINED: the input data gives no mode, and no mode-selected setpoint is required. DC_POWER: converter controls active power transferred to the DC side. DC_VOLTAGE: converter controls the DC-side voltage. DC_VOLTAGE_DROOP: P-Vdc droop, V_dc = dc_setpoint - droop_gain * P_c.",
       "enum": [
+        "UNDEFINED",
         "DC_POWER",
         "DC_VOLTAGE",
         "DC_VOLTAGE_DROOP"
@@ -15659,7 +16177,7 @@
       "type": "string"
     },
     "ValueCurve": {
-      "description": "A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+      "description": "A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
       "oneOf": [
         {
           "$ref": "#/$defs/InputOutputCurve"
@@ -16539,12 +17057,6 @@
           },
           "type": "array"
         },
-        "HybridSystem": {
-          "items": {
-            "$ref": "#/$defs/HybridSystem"
-          },
-          "type": "array"
-        },
         "HydroDispatch": {
           "items": {
             "$ref": "#/$defs/HydroDispatch"
@@ -16644,6 +17156,12 @@
         "LoadZone": {
           "items": {
             "$ref": "#/$defs/LoadZone"
+          },
+          "type": "array"
+        },
+        "LogicalGenerationUnit": {
+          "items": {
+            "$ref": "#/$defs/LogicalGenerationUnit"
           },
           "type": "array"
         },
@@ -17115,7 +17633,7 @@
       ]
     },
     "plant_associations": {
-      "description": "Links a power plant supplemental attribute (ThermalPowerPlant, HydroPowerPlant, RenewablePowerPlant, CombinedCycleFractional) to a generating unit and the group it belongs to within the plant: shafts, penstocks, PCCs, or exclusion groups.",
+      "description": "Links a power plant supplemental attribute (ThermalPowerPlant, HydroPowerPlant, RenewablePowerPlant, HybridPowerPlant, CombinedCycleFractional) to a member unit and the group it belongs to within the plant: shafts, penstocks, PCCs, or exclusion groups.",
       "items": {
         "$ref": "#/$defs/PlantAssociation"
       },
@@ -17164,6 +17682,9 @@
           },
           {
             "$ref": "#/$defs/GeometricDistributionForcedOutage"
+          },
+          {
+            "$ref": "#/$defs/HybridPowerPlant"
           },
           {
             "$ref": "#/$defs/HydroPowerPlant"
