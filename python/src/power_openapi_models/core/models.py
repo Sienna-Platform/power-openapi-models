@@ -136,7 +136,7 @@ class DCBus(BaseModel):
     area: int | None = Field(None, description="ID of the area containing the DC bus.")
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     base_voltage: float | None = Field(
         None,
@@ -144,18 +144,17 @@ class DCBus(BaseModel):
     )
     id: int = Field(..., description="Unique integer identifier for this component.")
     load_zone: int | None = Field(None, description="ID of the load zone containing the DC bus.")
-    magnitude: float | None = Field(
-        None,
-        description="Voltage as a multiple of `base_voltage`. in psy5 a required param with an option to be nothing. Units: pu.",
-    )
     name: str = Field(
         ...,
         description="Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.",
     )
     number: float = Field(..., description="A unique bus identification number (positive integer).")
     voltage_limits: MinMax | None = Field(
+        None, description="Minimum and maximum DC voltage of this bus. Units: kV."
+    )
+    voltage_setpoint: float | None = Field(
         None,
-        description="Limits on the voltage variation as multiples of `base_voltage`. in psy5 a required param with an option to be nothing. Units: pu.",
+        description="DC voltage target for this bus: the voltage that the devices regulating this bus hold. `null` when no device regulates the DC voltage of this bus. The solved DC voltage is an output, not a field of this record. Units: kV.",
     )
 
 
@@ -222,9 +221,19 @@ class FdbdPnts(BaseModel):
     fdbd2: float | None = None
 
 
-class FuelUnit(Enum):
-    MMBTU = "MMBTU"
-    GJ = "GJ"
+class EnergyInputType(Enum):
+    FUEL = "FUEL"
+    HEAT = "HEAT"
+
+
+class ScalarTimeSeriesReference(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    association_id: int = Field(
+        ...,
+        description="Store-minted id of the time series association whose values supply this value over time. Resolved against the accompanying time series store on read; minted by that store and meaningful only against it, never assigned by a document producer.",
+    )
 
 
 class HydroReservoirCost(BaseModel):
@@ -362,6 +371,14 @@ class TurbinePump(BaseModel):
     pump: float
 
 
+class TurbinePumpEfficiency(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    turbine: confloat(le=1.0, gt=0.0)
+    pump: confloat(le=1.0, gt=0.0)
+
+
 class ACBus(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -374,23 +391,15 @@ class ACBus(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations. This field should not be confused with the ISOLATED enum value.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). This field should not be confused with the ISOLATED enum value.",
     )
     bustype: ACBusType | None = Field(
         None,
         description="Power flow classification of this bus. It does not by itself say which bus voltage is held; the regulating devices and the bus `voltage_setpoint` say that.",
     )
-    angle: float | None = Field(
-        None,
-        description="Solved voltage angle from the last power flow, or the start value for the next solve. Units: rad.",
-    )
-    magnitude: float | None = Field(
-        None,
-        description="Solved voltage magnitude from the last power flow, or the start value for the next solve, as a multiple of `base_voltage`. This is a result, not a control target; the target is `voltage_setpoint`. Units: pu.",
-    )
     voltage_setpoint: float | None = Field(
         None,
-        description="Scheduled voltage magnitude for this bus, as a multiple of `base_voltage`. It is the target of every device that regulates this bus, at the bus or from a remote terminal. The devices that regulate this bus hold it at this value unless a droop or a reactive power limit prevents it. `null` when no device regulates this bus. Units: pu.",
+        description="Voltage magnitude target for this bus, as a multiple of `base_voltage`. It is the only voltage input of the bus. The devices that regulate this bus to a setpoint, at the bus or from a remote terminal, target this value. Switched shunts and transformers regulate within their own voltage bands and do not use this field. `null` when no device regulates this bus to a setpoint. The solved voltage magnitude and angle are outputs, not fields of this record. Units: pu.",
     )
     voltage_limits: MinMax | None = Field(
         None,
@@ -484,6 +493,15 @@ class LossValueCurve(RootModel[InputOutputCurve | IncrementalCurve]):
     )
 
 
+class HeatLossCurve(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    power_units: UnitSystem
+    energy_input_units: str = Field(..., description="Unit of the lost heat.")
+    value_curve: LossValueCurve
+
+
 class LossCurve(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -572,7 +590,7 @@ class ValueCurve(
         | TimeSeriesAverageRateCurve
     ) = Field(
         ...,
-        description="A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
+        description="A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.",
         discriminator="curve_type",
         title="ValueCurve",
     )
@@ -632,28 +650,28 @@ class EmissionsData(BaseModel):
     available: bool | None = Field(None, description="Whether this attribute is active")
 
 
-class FuelCurve(BaseModel):
+class EnergyInputCurve(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    fuel_cost: float | None = Field(
-        None,
-        description="Fixed fuel cost in USD per one `fuel_units` of fuel, or null when fuel_cost_time_series names a time-varying one. Exactly one of the two is set; producers and consumers enforce it.",
+    energy_input_cost: float | ScalarTimeSeriesReference = Field(
+        ..., description="Price of the energy input. Units: per energy_input_cost_units ."
     )
-    fuel_cost_time_series: int | None = Field(
-        None,
-        description="Store-minted id of the fuel-cost time series association, or null when fuel_cost carries a fixed value. Exactly one of the two is set.",
-    )
-    fuel_units: FuelUnit = Field(
+    energy_input_cost_units: str = Field(
         ...,
-        description="The fuel quantity the curve's y axis counts (per hour) and `fuel_cost` is priced per. No default: an unstated fuel unit is ambiguous.",
+        description="Unit of `energy_input_cost`, per a unit of the same quantity as `energy_input_units`, such as USD/GJ for an input in MMBtu.",
+    )
+    energy_input_type: EnergyInputType | None = None
+    energy_input_units: str = Field(
+        ..., description="Unit of the energy input: heat content or fuel volume."
     )
     power_units: UnitSystem
-    startup_fuel_offtake: InputOutputCurve | None = Field(
-        None, description="Fuel consumed during startup, as a curve in `fuel_units`."
+    startup_energy_input_offtake: InputOutputCurve | None = Field(
+        None,
+        description="Energy input consumed during startup, as a curve in `energy_input_units`.",
     )
     value_curve: ValueCurve
-    variable_cost_type: Literal["FUEL"] = "FUEL"
+    variable_cost_type: Literal["ENERGY_INPUT"] = "ENERGY_INPUT"
     vom_cost: InputOutputCurve
 
 
@@ -667,10 +685,10 @@ class RenewableGenerationCost(BaseModel):
     fixed: float | None = None
 
 
-class ProductionVariableCostCurve(RootModel[CostCurve | FuelCurve]):
-    root: CostCurve | FuelCurve = Field(
+class ProductionVariableCostCurve(RootModel[CostCurve | EnergyInputCurve]):
+    root: CostCurve | EnergyInputCurve = Field(
         ...,
-        description="Variable production cost of a device, selected by `variable_cost_type` between a curve denominated directly in currency (`COST`) and one denominated in fuel with a separate fuel price (`FUEL`).",
+        description="Variable production cost of a device, selected by `variable_cost_type` between a curve denominated directly in currency (`COST`) and one denominated in energy input (fuel or heat) with a separate price (`ENERGY_INPUT`).",
         discriminator="variable_cost_type",
         title="ProductionVariableCostCurve",
     )

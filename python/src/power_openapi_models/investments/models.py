@@ -118,7 +118,8 @@ class ColocatedSupplyStorageTechnology(BaseModel):
         description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     power_systems_type: str = Field(
-        ..., description="Corresponding type to be used in PCM modeling."
+        ...,
+        description="Name of the operations component type that corresponds to this technology.",
     )
     region: list[int] | None = Field(
         None, description="Location where the component applies. Can be a zone or node."
@@ -164,7 +165,8 @@ class DemandRequirement(BaseModel):
         description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     power_systems_type: str = Field(
-        ..., description="Corresponding type to be used in PCM modeling."
+        ...,
+        description="Name of the operations component type that corresponds to this technology.",
     )
     conformity: str | None = Field(
         None,
@@ -208,7 +210,8 @@ class DemandSideTechnology(BaseModel):
         None, description="Location where the component applies. Can be a zone or node."
     )
     power_systems_type: str = Field(
-        ..., description="Corresponding type to be used in PCM modeling."
+        ...,
+        description="Name of the operations component type that corresponds to this technology.",
     )
     technology_efficiency: float | None = Field(
         None,
@@ -330,7 +333,8 @@ class NodalACTransportTechnology(BaseModel):
         description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     power_systems_type: str = Field(
-        ..., description="Corresponding type to be used in PCM modeling."
+        ...,
+        description="Name of the operations component type that corresponds to this technology.",
     )
     start_node: int = Field(..., description="Start node for transport technology.")
     end_node: int = Field(..., description="End node for transport technology.")
@@ -346,8 +350,7 @@ class NodalACTransportTechnology(BaseModel):
         None, description="Voltage rating of transmission line. Units: kV."
     )
     unit_size: float | None = Field(
-        None,
-        description="Used for integer investment decisions. Represents the rating capacity of individual new lines. Units: MW.",
+        None, description="Represents the rating capacity of individual new lines. Units: MW."
     )
     reactance: float | None = Field(None, description="Series reactance for a line. Units: ohm.")
     financial_data: TechnologyFinancialData = Field(
@@ -366,7 +369,8 @@ class NodalHVDCTransportTechnology(BaseModel):
         description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     power_systems_type: str = Field(
-        ..., description="Corresponding type to be used in PCM modeling."
+        ...,
+        description="Name of the operations component type that corresponds to this technology.",
     )
     start_node: int = Field(..., description="Start node for transport technology.")
     end_node: int = Field(..., description="End node for transport technology.")
@@ -382,8 +386,7 @@ class NodalHVDCTransportTechnology(BaseModel):
         description="Loss model coefficients. Accepts a linear model with a constant loss and a proportional loss rate, or a Piecewise loss with N segments for different proportional losses. All terms are defined as fraction of installed nameplate capacity. Units: 1.",
     )
     unit_size: float | None = Field(
-        None,
-        description="Used for integer investment decisions. Represents the rating capacity of individual new lines. Units: MW.",
+        None, description="Represents the rating capacity of individual new lines. Units: MW."
     )
     financial_data: TechnologyFinancialData = Field(
         ..., description="Struct containing relevant financial information for a technology."
@@ -453,7 +456,8 @@ class StorageTechnology(BaseModel):
         None, description="Location where the component applies. Can be a zone or node."
     )
     power_systems_type: str = Field(
-        ..., description="Corresponding type to be used in PCM modeling."
+        ...,
+        description="Name of the operations component type that corresponds to this technology.",
     )
     min_discharge_fraction: float | None = Field(
         None, description="Minimum discharge as a fraction of total discharge capacity. Units: 1."
@@ -468,16 +472,13 @@ class StorageTechnology(BaseModel):
         None, description="Fixed and variable O&M costs for a storage technology. Units: USD/MWh."
     )
     unit_size_discharge: float | None = Field(
-        None,
-        description="Used for discrete investment decisions. Size of each unit of discharging capacity being built. Units: MW.",
+        None, description="Size of each unit of discharging capacity being built. Units: MW."
     )
     unit_size_charge: float | None = Field(
-        None,
-        description="Used for discrete investment decisions. Unit size of charging capacity. Units: MW.",
+        None, description="Unit size of charging capacity. Units: MW."
     )
     unit_size_energy: float | None = Field(
-        None,
-        description="Used for discrete investment decisions. Size of each unit of energy capacity being built. Units: MWh.",
+        None, description="Size of each unit of energy capacity being built. Units: MWh."
     )
     capacity_limits_charge: MinMax | MinMaxByKey | None = Field(
         None,
@@ -523,7 +524,8 @@ class SupplyTechnology(BaseModel):
         description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     power_systems_type: str = Field(
-        ..., description="Corresponding type to be used in PCM modeling."
+        ...,
+        description="Name of the operations component type that corresponds to this technology.",
     )
     region: list[int] | None = Field(
         None, description="Location where the component applies. Can be a zone or node."
@@ -545,10 +547,7 @@ class SupplyTechnology(BaseModel):
     operation_costs: GenericOperationCost | None = Field(
         None, description="Fixed and variable O&M costs for a technology. Units: USD/MWh."
     )
-    unit_size: float | None = Field(
-        None,
-        description="Used for discrete investment decisions. Size of each unit being built. Units: MW.",
-    )
+    unit_size: float | None = Field(None, description="Size of each unit being built. Units: MW.")
     capacity_limits: MinMax | MinMaxByKey | None = Field(
         None,
         description="Minimum and maximum allowable installed capacity for a technology, given either as a single bound applied to all capacity or as a mapping from a float key (stringified) to the bound that applies at that key. Units: MW.",
@@ -592,7 +591,8 @@ class AggregateTransportTechnology(BaseModel):
         description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     power_systems_type: str = Field(
-        ..., description="Corresponding type to be used in PCM modeling."
+        ...,
+        description="Name of the operations component type that corresponds to this technology.",
     )
     start_region: int = Field(..., description="Start region for transport technology.")
     end_region: int = Field(..., description="End region for transport technology.")
@@ -607,8 +607,7 @@ class AggregateTransportTechnology(BaseModel):
         None, description="Transmission loss for each transport technology. Units: 1."
     )
     unit_size: float | None = Field(
-        None,
-        description="Used for integer investment decisions. Represents the rating capacity of individual new lines. Units: MW.",
+        None, description="Represents the rating capacity of individual new lines. Units: MW."
     )
     financial_data: TechnologyFinancialData = Field(
         ..., description="Struct containing relevant financial information for a technology."

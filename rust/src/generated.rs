@@ -438,27 +438,24 @@ pub struct TwoTerminalVSCLine {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///An Arc defining this line `from` a bus `to` another bus.
     pub arc: i64,
-    ///Initial condition of active power flowing from the from-bus to the to-bus in DC. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
-    pub active_power_flow: f64,
     ///Transfer rating of the DC line, independent of the converter ratings at each end. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .
     pub rating: f64,
     ///Series conductance of the DC line. Units: S.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub g: Option<f64>,
-    ///DC current on the converter flowing in the DC line, from `from` bus to `to` bus. Units: kA.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub dc_current: Option<f64>,
-    ///Initial condition of reactive power flowing into the from-bus. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub reactive_power_from: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub dc_control_from: Option<VSCDCControlModes>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub ac_control_from: Option<VSCACControlModes>,
+    ///Reactive power setpoint of the `from` converter, injected into the `from` bus. Required when `ac_control_from` is `AC_REACTIVE_POWER`; `null` otherwise. The solved reactive power is an output. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "tri_state_serde::deserialize"
+    )]
+    pub reactive_power_setpoint_from: Option<Option<f64>>,
+    pub dc_control_from: VSCDCControlModes,
+    pub ac_control_from: VSCACControlModes,
     ///Active-power order of the `from` bus converter, used when `dc_control_from` is `DC_POWER`; `null` otherwise. Positive means the converter supplies power to the AC network; negative means it withdraws power from it. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
     #[serde(
         skip_serializing_if = "Option::is_none",
@@ -473,7 +470,7 @@ pub struct TwoTerminalVSCLine {
         deserialize_with = "tri_state_serde::deserialize"
     )]
     pub dc_voltage_setpoint_from: Option<Option<f64>>,
-    ///Power-factor setpoint of the `from` bus converter, used when `ac_control_from` is `AC_REACTIVE_POWER`; `null` otherwise. Units: 1.
+    ///Target power factor of the `from` converter AC injection, required when `ac_control_from` is `AC_POWER_FACTOR`; `null` otherwise. Units: 1.
     ///Constraint: minimum=-1, maximum=1
     #[serde(
         skip_serializing_if = "Option::is_none",
@@ -502,13 +499,15 @@ pub struct TwoTerminalVSCLine {
     ///DC-voltage droop gain on the `from` converter, used when `dc_control_from` is `DC_VOLTAGE_DROOP`: `V_dc = dc_voltage_setpoint_from - dc_voltage_droop_from * P_c`, with `V_dc` in kV and `P_c` in MW regardless of `power_units`. A value of 0.0 disables droop. Units: kV/MW.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dc_voltage_droop_from: Option<f64>,
-    ///Initial condition of reactive power flowing into the to-bus. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub reactive_power_to: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub dc_control_to: Option<VSCDCControlModes>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub ac_control_to: Option<VSCACControlModes>,
+    ///Reactive power setpoint of the `to` converter, injected into the `to` bus. Required when `ac_control_to` is `AC_REACTIVE_POWER`; `null` otherwise. The solved reactive power is an output. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "tri_state_serde::deserialize"
+    )]
+    pub reactive_power_setpoint_to: Option<Option<f64>>,
+    pub dc_control_to: VSCDCControlModes,
+    pub ac_control_to: VSCACControlModes,
     ///Active-power order of the `to` bus converter, used when `dc_control_to` is `DC_POWER`; `null` otherwise. Positive means the converter supplies power to the AC network; negative means it withdraws power from it. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
     #[serde(
         skip_serializing_if = "Option::is_none",
@@ -523,7 +522,7 @@ pub struct TwoTerminalVSCLine {
         deserialize_with = "tri_state_serde::deserialize"
     )]
     pub dc_voltage_setpoint_to: Option<Option<f64>>,
-    ///Power-factor setpoint of the `to` bus converter, used when `ac_control_to` is `AC_REACTIVE_POWER`; `null` otherwise. Units: 1.
+    ///Target power factor of the `to` converter AC injection, required when `ac_control_to` is `AC_POWER_FACTOR`; `null` otherwise. Units: 1.
     ///Constraint: minimum=-1, maximum=1
     #[serde(
         skip_serializing_if = "Option::is_none",
@@ -583,12 +582,10 @@ pub struct TwoTerminalLCCLine {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///An Arc defining this line `from` a rectifier bus `to` an inverter bus. The rectifier bus must be specified in the `from` bus and inverter bus in the `to` bus.
     pub arc: i64,
-    ///Initial condition of active power flow on the line. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
-    pub active_power_flow: f64,
     ///Series resistance of the DC line. Units: ohm.
     pub r: f64,
     ///Scheduled power transfer, used when `control_mode` is `POWER`; `null` otherwise. Must not be specified in per-unit. A positive value is the power consumed at the rectifier bus; a negative value is the power delivered at the inverter bus (its absolute value is the generated power at the inverter bus). Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
@@ -639,7 +636,7 @@ pub struct TwoTerminalLCCLine {
     ///Rectifier transformer ratio between the primary and secondary side AC voltages. Units: 1.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rectifier_transformer_ratio: Option<f64>,
-    ///Rectifier transformer tap setting. Units: 1.
+    ///Rectifier transformer tap. A solve uses it as the start position; the solved tap is an output. Units: 1.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rectifier_tap_setting: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -647,16 +644,13 @@ pub struct TwoTerminalLCCLine {
     ///Rectifier transformer tap step value. Units: 1.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rectifier_tap_step: Option<f64>,
-    ///Rectifier firing delay angle (alpha). Units: rad.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub rectifier_delay_angle: Option<f64>,
     ///Commutating rectifier capacitor reactance magnitude per bridge. Units: ohm.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rectifier_capacitor_reactance: Option<f64>,
     ///Inverter transformer ratio between the primary and secondary side AC voltages. Units: 1.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub inverter_transformer_ratio: Option<f64>,
-    ///Inverter transformer tap setting. Units: 1.
+    ///Inverter transformer tap. A solve uses it as the start position; the solved tap is an output. Units: 1.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub inverter_tap_setting: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -664,9 +658,6 @@ pub struct TwoTerminalLCCLine {
     ///Inverter transformer tap step value. Units: 1.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub inverter_tap_step: Option<f64>,
-    ///Inverter extinction angle (gamma). Units: rad.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub inverter_extinction_angle: Option<f64>,
     ///Commutating inverter capacitor reactance magnitude per bridge. Units: ohm.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub inverter_capacitor_reactance: Option<f64>,
@@ -728,10 +719,10 @@ pub struct TwoTerminalGenericHVDCLine {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
-    ///Initial condition of active power flow on the line. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
-    pub active_power_flow: f64,
+    ///Scheduled active power transfer from the `from` bus to the `to` bus. The solved from and to flows and the loss are outputs. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    pub active_power_setpoint: f64,
     ///An Arc defining this line `from` a bus `to` another bus.
     pub arc: i64,
     ///Transfer rating of the DC line, independent of the converter ratings at each end. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .
@@ -760,7 +751,7 @@ pub struct TransmissionInterface {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     pub active_power_flow_limits: MinMax,
     ///Penalty cost for violating the flow limits in the interface.
@@ -793,10 +784,10 @@ pub struct TransformerCircuit {
     pub available: bool,
     ///An `Arc` defining this circuit `from` a terminal bus `to` the transformer's other terminal or star bus.
     pub arc: i64,
-    ///Normalized tap changer position for voltage control, varying between 0 and 2, with 1 centered at the nominal voltage. Units: 1.
+    ///Normalized tap ratio, varying between 0 and 2, with 1 centered at the nominal voltage. When `control_objective` moves the tap, this is the start position; the solved position is an output. Units: 1.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tap: Option<f64>,
-    ///Initial condition of phase shift across this circuit. Units: rad.
+    ///Phase shift across this circuit. When `control_objective` moves the phase angle, this is the start position; the solved phase shift is an output. Units: rad.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub alpha: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -818,16 +809,41 @@ pub struct TransformerCircuit {
     pub regulated_bus: Option<Option<i64>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub regulated_bus_orientation: Option<TransformerRegulationOrientation>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tap_ratio_limits: Option<MinMax>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub phase_angle_limits: Option<MinMax>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub controlled_voltage_limits: Option<MinMax>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub controlled_reactive_power_flow_limits: Option<MinMax>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub controlled_active_power_flow_limits: Option<MinMax>,
+    ///Tap-ratio actuator band (PSS/E RMA/RMI) when `control_objective` moves the tap; `null` otherwise. Under the tap-moving objectives it may be omitted and then defaults to 0.9 to 1.1, PSS/E's own RMI/RMA defaults, which is why it is the one band the conditional blocks do not require. Units: 1.
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "tri_state_serde::deserialize"
+    )]
+    pub tap_ratio_limits: Option<Option<MinMax>>,
+    ///Phase-shift actuator band (PSS/E RMA/RMI when the objective moves the angle). `null` unless `control_objective` selects it. Units: rad.
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "tri_state_serde::deserialize"
+    )]
+    pub phase_angle_limits: Option<Option<MinMax>>,
+    ///Regulated-voltage target band (PSS/E VMA/VMI), per unit of the regulated bus's base voltage. `null` unless `control_objective` selects it. Units: pu.
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "tri_state_serde::deserialize"
+    )]
+    pub controlled_voltage_limits: Option<Option<MinMax>>,
+    ///Regulated reactive-power-flow target band (PSS/E VMA/VMI). `null` unless `control_objective` selects it. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "tri_state_serde::deserialize"
+    )]
+    pub controlled_reactive_power_flow_limits: Option<Option<MinMax>>,
+    ///Regulated active-power-flow target band (PSS/E VMA/VMI). `null` unless `control_objective` selects it. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "tri_state_serde::deserialize"
+    )]
+    pub controlled_active_power_flow_limits: Option<Option<MinMax>>,
     ///Number of tap positions (PSS/E NTP).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub number_of_tap_positions: Option<i64>,
@@ -841,12 +857,6 @@ pub struct TransformerCircuit {
     pub rating_c: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub operational_flow_limit: Option<OperationalFlowLimit>,
-    ///Initial condition of active power flow through this circuit. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub active_power_flow: Option<f64>,
-    ///Initial condition of reactive power flow through this circuit. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub reactive_power_flow: Option<f64>,
     ///Base power for per unitization of this circuit. Units: MVA.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub base_power: Option<f64>,
@@ -1898,7 +1908,7 @@ pub struct ThermalStandard {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     pub status: OperationalStates,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1912,10 +1922,12 @@ pub struct ThermalStandard {
         deserialize_with = "tri_state_serde::deserialize"
     )]
     pub remote_regulated_bus: Option<Option<i64>>,
-    ///Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
-    pub active_power: f64,
-    ///Initial reactive power set point of the unit. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
-    pub reactive_power: f64,
+    ///Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub active_power_setpoint: Option<f64>,
+    ///Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub reactive_power_setpoint: Option<f64>,
     ///Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .
     pub rating: f64,
     pub active_power_limits: MinMax,
@@ -2447,7 +2459,7 @@ pub struct ThermalMultiStart {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     pub status: OperationalStates,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2461,10 +2473,12 @@ pub struct ThermalMultiStart {
         deserialize_with = "tri_state_serde::deserialize"
     )]
     pub remote_regulated_bus: Option<Option<i64>>,
-    ///Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
-    pub active_power: f64,
-    ///Initial reactive power set point of the unit. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
-    pub reactive_power: f64,
+    ///Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub active_power_setpoint: Option<f64>,
+    ///Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub reactive_power_setpoint: Option<f64>,
     ///Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .
     pub rating: f64,
     pub prime_mover_type: PrimeMovers,
@@ -2990,15 +3004,6 @@ impl<'de> serde::Deserialize<'de> for ThermalMultiStartOperationCost {
         }
     }
 }
-///A pair of values, one for the start-up phase and one for the shut-down phase of a unit's cycle.
-#[derive(Debug, Clone, Deserialize, Serialize, Default, PartialEq)]
-#[serde(deny_unknown_fields)]
-pub struct StartUpShutDown {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub startup: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub shutdown: Option<f64>,
-}
 /**A High Voltage DC transmission line for modeling DC transmission networks.
 
 This line must be connected to a `DCBus` on each end. It uses a T-Model of the line impedance. This is suitable for operational simulations with a multi-terminal DC network. This line has no independent per-component power base, so its power fields are always natural units. Impedance, voltage, and voltage-droop fields are natural units only: there is no conventional DC base voltage from which to per-unitize them.*/
@@ -3009,10 +3014,8 @@ pub struct TModelHVDCLine {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
-    ///Initial condition of active power flow on the line. Units: MW.
-    pub active_power_flow: f64,
     ///An `Arc` defining this line `from` a bus `to` another bus.
     pub arc: i64,
     ///Base current of the line as recorded by the source data. No field of this component is per-unit on it. Units: kA.
@@ -3083,19 +3086,29 @@ pub struct SynchronousCondenser {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///ID of the bus that this component is connected to.
     pub bus: i64,
-    ///ID of the bus whose voltage this device regulates, to the `voltage_setpoint` of that bus, while the device regulates voltage; null regulates the bus this device is connected to. A value equal to `bus` is invalid.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub control_mode: Option<SynchronousCondenserControlMode>,
+    ///ID of the bus this condenser regulates: under `VOLTAGE`, the bus whose voltage it holds at the `voltage_setpoint` of that bus; under the reactive modes, the bus of the device whose reactive quantity it regulates. null means the bus this condenser is connected to. A value equal to `bus` is invalid.
     #[serde(
         skip_serializing_if = "Option::is_none",
         default,
         deserialize_with = "tri_state_serde::deserialize"
     )]
     pub remote_regulated_bus: Option<Option<i64>>,
-    ///Initial reactive power set point of the unit. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
-    pub reactive_power: f64,
+    ///Regulated reactive-power band as a fraction of the regulated device's reactive power range, the plant, converter or FACTS device at the regulated bus; 0.2 to 0.8 means 20 to 80 percent of that device's Qmin-to-Qmax span. `null` unless `control_mode` selects it. Units: 1.
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "tri_state_serde::deserialize"
+    )]
+    pub reactive_power_range_limits: Option<Option<MinMax>>,
+    ///Reactive power injection held when `control_mode` is `FIXED`, where it must not be null. Under `VOLTAGE` and the reactive modes the delivered reactive power is an output. `null` when the input data gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub reactive_power_setpoint: Option<f64>,
     ///Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .
     pub rating: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -3114,9 +3127,48 @@ pub struct SynchronousCondenser {
     )]
     pub dynamic_injector: Option<Option<i64>>,
 }
+///Control mode of a synchronous condenser. `UNDEFINED` leaves the mode unspecified; `FIXED` holds the reactive power at `reactive_power_setpoint`. `VOLTAGE` holds the voltage magnitude of the regulated bus at the `voltage_setpoint` of that bus. `REACTIVE_PLANT`, `REACTIVE_VSC` and `REACTIVE_FACTS` regulate a plant's, a voltage-source-converter terminal's, or a FACTS device's reactive quantity at the regulated bus and use `reactive_power_range_limits`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
+pub enum SynchronousCondenserControlMode {
+    #[default]
+    #[serde(rename = "UNDEFINED")]
+    Undefined,
+    #[serde(rename = "FIXED")]
+    Fixed,
+    #[serde(rename = "VOLTAGE")]
+    Voltage,
+    #[serde(rename = "REACTIVE_PLANT")]
+    ReactivePlant,
+    #[serde(rename = "REACTIVE_VSC")]
+    ReactiveVsc,
+    #[serde(rename = "REACTIVE_FACTS")]
+    ReactiveFacts,
+}
+impl SynchronousCondenserControlMode {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Undefined => "UNDEFINED",
+            Self::Fixed => "FIXED",
+            Self::Voltage => "VOLTAGE",
+            Self::ReactivePlant => "REACTIVE_PLANT",
+            Self::ReactiveVsc => "REACTIVE_VSC",
+            Self::ReactiveFacts => "REACTIVE_FACTS",
+        }
+    }
+}
+impl ::std::fmt::Display for SynchronousCondenserControlMode {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+impl AsRef<str> for SynchronousCondenserControlMode {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
 /**A switched admittance, with discrete steps to adjust the admittance.
 
-Most often used in power flow studies, iterating over the steps to see impacts of admittance on the results. Total admittance is `number_engaged` * `Y_increase`, unless `solved_admittance` is set, in which case that value is the effective admittance. There is no fixed base admittance: a PSS/E SWITCHED SHUNT record carries only BINIT and the per-block increments.*/
+Most often used in power flow studies. `admittance_setting` is the as-set admittance; the blocks give the available steps through `number_of_steps` and `Y_increase`. There is no fixed base admittance: a PSS/E SWITCHED SHUNT record carries only BINIT and the per-block increments.*/
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct SwitchedAdmittance {
@@ -3124,13 +3176,13 @@ pub struct SwitchedAdmittance {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///ID of the bus that this component is connected to.
     pub bus: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub admittance_units: Option<ShuntAdmittanceUnitBasis>,
-    ///Vector with the number of steps currently engaged (switched in) for each adjustable shunt block. For example, `number_engaged[2]` is the number of steps in service at block 2, and cannot exceed `number_of_steps[2]`.
+    ///Vector with the as-set number of steps engaged (switched in) for each adjustable shunt block; under control it is the start position. For example, `number_engaged[2]` is the number of steps in service at block 2, and cannot exceed `number_of_steps[2]`. The solved steps are an output.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub number_engaged: Option<Vec<i64>>,
     ///Vector with number of steps for each adjustable shunt block. For example, `number_of_steps[2]` are the number of available steps for admittance increment at block 2.
@@ -3139,17 +3191,23 @@ pub struct SwitchedAdmittance {
     ///Vector with admittance increment step for each adjustable shunt block. For example, `Y_increase[2]` is the complex admittance increment for each step at block 2. Units: per admittance_units — NATURAL_UNITS: S, COMPONENT_MVAR: MVAr .
     #[serde(rename = "Y_increase", skip_serializing_if = "Option::is_none")]
     pub y_increase: Option<Vec<ComplexNumber>>,
-    ///Solved-case switched shunt admittance (PSS/E BINIT); when present it is the shunt's effective admittance, used in place of `number_engaged` * `Y_increase`. Units: per admittance_units — NATURAL_UNITS: S, COMPONENT_MVAR: MVAr .
+    ///As-set switched shunt admittance (PSS/E BINIT). In `FIXED` mode it is the locked value and must not be null; in the control modes it is the start position. `null` only when the source gives no as-set value; the start position is then `number_engaged` * `Y_increase`. The solved admittance is an output. Units: per admittance_units — NATURAL_UNITS: S, COMPONENT_MVAR: MVAr .
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub admittance_setting: Option<f64>,
+    ///Regulated-voltage band (PSS/E VSWLO/VSWHI) at the regulated bus, per unit of its base voltage. `null` unless `control_mode` selects it. Units: pu.
     #[serde(
         skip_serializing_if = "Option::is_none",
         default,
         deserialize_with = "tri_state_serde::deserialize"
     )]
-    pub solved_admittance: Option<Option<f64>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub voltage_limits: Option<MinMax>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub reactive_power_range_limits: Option<MinMax>,
+    pub voltage_limits: Option<Option<MinMax>>,
+    ///Regulated reactive-power band (PSS/E VSWLO/VSWHI) as a fraction of the regulated device's reactive power range, the plant, converter or FACTS shunt at the regulated bus; 0.2 to 0.8 means 20 to 80 percent of that device's Qmin-to-Qmax span. `null` unless `control_mode` selects it. Units: 1.
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "tri_state_serde::deserialize"
+    )]
+    pub reactive_power_range_limits: Option<Option<MinMax>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub control_mode: Option<SwitchedAdmittanceControlMode>,
     ///ID of the bus this shunt regulates (PSS/E SWREM in v33, SWREG in v34 and later): under the voltage modes, the bus whose voltage it holds within `voltage_limits`; under the reactive modes, the bus of the device whose reactive quantity it regulates. null means the bus this shunt is connected to. A value equal to `bus` is invalid.
@@ -3223,7 +3281,7 @@ pub struct SupplyTechnology {
     ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub available: Option<bool>,
-    ///Corresponding type to be used in PCM modeling.
+    ///Name of the operations component type that corresponds to this technology.
     pub power_systems_type: String,
     ///Location where the component applies. Can be a zone or node.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -3243,7 +3301,7 @@ pub struct SupplyTechnology {
     pub capital_costs: Option<CapitalCost>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub operation_costs: Option<GenericOperationCost>,
-    ///Used for discrete investment decisions. Size of each unit being built. Units: MW.
+    ///Size of each unit being built. Units: MW.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unit_size: Option<f64>,
     ///Minimum and maximum allowable installed capacity for a technology, given either as a single bound applied to all capacity or as a mapping from a float key (stringified) to the bound that applies at that key. Units: MW.
@@ -3265,129 +3323,6 @@ pub struct SupplyTechnology {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lifetime: Option<i64>,
     pub financial_data: TechnologyFinancialData,
-}
-///Thermal fuels that reflect options in the EIA annual energy review.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
-pub enum ThermalFuels {
-    #[default]
-    #[serde(rename = "ANTHRACITE_COAL")]
-    AnthraciteCoal,
-    #[serde(rename = "BITUMINOUS_COAL")]
-    BituminousCoal,
-    #[serde(rename = "LIGNITE_COAL")]
-    LigniteCoal,
-    #[serde(rename = "SUBBITUMINOUS_COAL")]
-    SubbituminousCoal,
-    #[serde(rename = "WASTE_COAL")]
-    WasteCoal,
-    #[serde(rename = "REFINED_COAL")]
-    RefinedCoal,
-    #[serde(rename = "SYNTHESIS_GAS_COAL")]
-    SynthesisGasCoal,
-    #[serde(rename = "DISTILLATE_FUEL_OIL")]
-    DistillateFuelOil,
-    #[serde(rename = "JET_FUEL")]
-    JetFuel,
-    #[serde(rename = "KEROSENE")]
-    Kerosene,
-    #[serde(rename = "PETROLEUM_COKE")]
-    PetroleumCoke,
-    #[serde(rename = "RESIDUAL_FUEL_OIL")]
-    ResidualFuelOil,
-    #[serde(rename = "PROPANE")]
-    Propane,
-    #[serde(rename = "SYNTHESIS_GAS_PETROLEUM_COKE")]
-    SynthesisGasPetroleumCoke,
-    #[serde(rename = "WASTE_OIL")]
-    WasteOil,
-    #[serde(rename = "BLAST_FURNACE_GAS")]
-    BlastFurnaceGas,
-    #[serde(rename = "NATURAL_GAS")]
-    NaturalGas,
-    #[serde(rename = "OTHER_GAS")]
-    OtherGas,
-    #[serde(rename = "AG_BYPRODUCT")]
-    AgByproduct,
-    #[serde(rename = "MUNICIPAL_WASTE")]
-    MunicipalWaste,
-    #[serde(rename = "OTHER_BIOMASS_SOLIDS")]
-    OtherBiomassSolids,
-    #[serde(rename = "WOOD_WASTE_SOLIDS")]
-    WoodWasteSolids,
-    #[serde(rename = "OTHER_BIOMASS_LIQUIDS")]
-    OtherBiomassLiquids,
-    #[serde(rename = "SLUDGE_WASTE")]
-    SludgeWaste,
-    #[serde(rename = "BLACK_LIQUOR")]
-    BlackLiquor,
-    #[serde(rename = "WOOD_WASTE_LIQUIDS")]
-    WoodWasteLiquids,
-    #[serde(rename = "LANDFILL_GAS")]
-    LandfillGas,
-    #[serde(rename = "OTHER_BIOMASS_GAS")]
-    OtherBiomassGas,
-    #[serde(rename = "NUCLEAR")]
-    Nuclear,
-    #[serde(rename = "WASTE_HEAT")]
-    WasteHeat,
-    #[serde(rename = "TIRE_DERIVED_FUEL")]
-    TireDerivedFuel,
-    #[serde(rename = "COAL")]
-    Coal,
-    #[serde(rename = "GEOTHERMAL")]
-    Geothermal,
-    #[serde(rename = "OTHER")]
-    Other,
-}
-impl ThermalFuels {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            Self::AnthraciteCoal => "ANTHRACITE_COAL",
-            Self::BituminousCoal => "BITUMINOUS_COAL",
-            Self::LigniteCoal => "LIGNITE_COAL",
-            Self::SubbituminousCoal => "SUBBITUMINOUS_COAL",
-            Self::WasteCoal => "WASTE_COAL",
-            Self::RefinedCoal => "REFINED_COAL",
-            Self::SynthesisGasCoal => "SYNTHESIS_GAS_COAL",
-            Self::DistillateFuelOil => "DISTILLATE_FUEL_OIL",
-            Self::JetFuel => "JET_FUEL",
-            Self::Kerosene => "KEROSENE",
-            Self::PetroleumCoke => "PETROLEUM_COKE",
-            Self::ResidualFuelOil => "RESIDUAL_FUEL_OIL",
-            Self::Propane => "PROPANE",
-            Self::SynthesisGasPetroleumCoke => "SYNTHESIS_GAS_PETROLEUM_COKE",
-            Self::WasteOil => "WASTE_OIL",
-            Self::BlastFurnaceGas => "BLAST_FURNACE_GAS",
-            Self::NaturalGas => "NATURAL_GAS",
-            Self::OtherGas => "OTHER_GAS",
-            Self::AgByproduct => "AG_BYPRODUCT",
-            Self::MunicipalWaste => "MUNICIPAL_WASTE",
-            Self::OtherBiomassSolids => "OTHER_BIOMASS_SOLIDS",
-            Self::WoodWasteSolids => "WOOD_WASTE_SOLIDS",
-            Self::OtherBiomassLiquids => "OTHER_BIOMASS_LIQUIDS",
-            Self::SludgeWaste => "SLUDGE_WASTE",
-            Self::BlackLiquor => "BLACK_LIQUOR",
-            Self::WoodWasteLiquids => "WOOD_WASTE_LIQUIDS",
-            Self::LandfillGas => "LANDFILL_GAS",
-            Self::OtherBiomassGas => "OTHER_BIOMASS_GAS",
-            Self::Nuclear => "NUCLEAR",
-            Self::WasteHeat => "WASTE_HEAT",
-            Self::TireDerivedFuel => "TIRE_DERIVED_FUEL",
-            Self::Coal => "COAL",
-            Self::Geothermal => "GEOTHERMAL",
-            Self::Other => "OTHER",
-        }
-    }
-}
-impl ::std::fmt::Display for ThermalFuels {
-    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
-impl AsRef<str> for ThermalFuels {
-    fn as_ref(&self) -> &str {
-        self.as_str()
-    }
 }
 ///Minimum and maximum blending level of each fuel during start-up process for multi-fuel generator. Units: 1.
 #[derive(Debug, Clone, Deserialize, Serialize, Default, PartialEq)]
@@ -3548,7 +3483,7 @@ pub struct StorageTechnology {
     ///Location where the component applies. Can be a zone or node.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub region: Option<Vec<i64>>,
-    ///Corresponding type to be used in PCM modeling.
+    ///Name of the operations component type that corresponds to this technology.
     pub power_systems_type: String,
     ///Minimum discharge as a fraction of total discharge capacity. Units: 1.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -3561,13 +3496,13 @@ pub struct StorageTechnology {
     pub capital_costs: Option<StorageCapitalCost>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub operation_costs: Option<StorageCost>,
-    ///Used for discrete investment decisions. Size of each unit of discharging capacity being built. Units: MW.
+    ///Size of each unit of discharging capacity being built. Units: MW.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unit_size_discharge: Option<f64>,
-    ///Used for discrete investment decisions. Unit size of charging capacity. Units: MW.
+    ///Unit size of charging capacity. Units: MW.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unit_size_charge: Option<f64>,
-    ///Used for discrete investment decisions. Size of each unit of energy capacity being built. Units: MWh.
+    ///Size of each unit of energy capacity being built. Units: MWh.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unit_size_energy: Option<f64>,
     ///Allowable installed power capacity for charging of a storage technology, given either as a single bound applied to all capacity or as a mapping from a float key (stringified) to the bound that applies at that key. Units: MW.
@@ -4010,7 +3945,7 @@ pub struct StandardLoad {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///ID of the bus that this component is connected to.
     pub bus: i64,
@@ -4073,7 +4008,7 @@ pub struct Source {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///ID of the bus that this component is connected to.
     pub bus: i64,
@@ -4084,12 +4019,12 @@ pub struct Source {
         deserialize_with = "tri_state_serde::deserialize"
     )]
     pub remote_regulated_bus: Option<Option<i64>>,
-    ///Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub active_power: Option<f64>,
-    ///Initial reactive power set point of the unit. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub reactive_power: Option<f64>,
+    ///Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub active_power_setpoint: Option<f64>,
+    ///Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub reactive_power_setpoint: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub active_power_limits: Option<MinMax>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -4538,14 +4473,14 @@ pub struct ShiftablePowerLoad {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///ID of the bus that this component is connected to.
     pub bus: i64,
-    ///Initial steady state active power demand. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    ///Active power demand at the operating point that the data describes, for example a power flow case. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
     pub active_power: f64,
     pub active_power_limits: MinMax,
-    ///Initial steady state reactive power demand. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    ///Reactive power demand at the operating point that the data describes, for example a power flow case. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
     pub reactive_power: f64,
     ///Maximum active power that this load can demand. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
     pub max_active_power: f64,
@@ -5040,12 +4975,8 @@ pub struct SeriesCompensator {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
-    ///Initial condition of active power flow through the compensator. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
-    pub active_power_flow: f64,
-    ///Initial condition of reactive power flow through the compensator. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
-    pub reactive_power_flow: f64,
     ///An `Arc` defining this line `from` a bus `to` another bus.
     pub arc: i64,
     ///Resistance. Units: per parameter_units — NATURAL_UNITS: ohm, COMPONENT_BASE: pu .
@@ -5403,19 +5334,23 @@ pub struct RenewableNonDispatch {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///ID of the bus that this component is connected to.
     pub bus: i64,
-    ///Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
-    pub active_power: f64,
-    ///Initial reactive power set point of the unit, used in some production cost modeling simulations. To set the reactive power in a load flow, use `power_factor`. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
-    pub reactive_power: f64,
+    ///Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub active_power_setpoint: Option<f64>,
+    ///Reactive power setpoint of the unit. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub reactive_power_setpoint: Option<f64>,
     ///Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .
     pub rating: f64,
     pub prime_mover_type: PrimeMovers,
-    ///Power factor [0, 1] set-point, used in some production cost modeling and in load flow if the unit is connected to a `PQ` bus. Units: 1.
-    pub power_factor: f64,
+    ///Power factor setpoint of the unit, in [0, 1]. `null` when the source gives no setpoint. Units: 1.
+    ///Constraint: minimum=0, maximum=1
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub power_factor_setpoint: Option<f64>,
     ///Base power of the unit for per unitization. Units: MVA.
     pub base_power: f64,
     pub power_units: UnitSystem,
@@ -5539,7 +5474,7 @@ pub struct RenewableDispatch {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///ID of the bus that this component is connected to.
     pub bus: i64,
@@ -5550,17 +5485,21 @@ pub struct RenewableDispatch {
         deserialize_with = "tri_state_serde::deserialize"
     )]
     pub remote_regulated_bus: Option<Option<i64>>,
-    ///Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
-    pub active_power: f64,
-    ///Initial reactive power set point of the unit, used in some production cost modeling simulations. To set the reactive power in a load flow, use `power_factor`. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
-    pub reactive_power: f64,
+    ///Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub active_power_setpoint: Option<f64>,
+    ///Reactive power setpoint of the unit. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub reactive_power_setpoint: Option<f64>,
     ///Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .
     pub rating: f64,
     pub prime_mover_type: PrimeMovers,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reactive_power_limits: Option<MinMax>,
-    ///Power factor [0, 1] set-point, used in some production cost modeling and in load flow if the unit is connected to a `PQ` bus. Units: 1.
-    pub power_factor: f64,
+    ///Power factor setpoint of the unit, in [0, 1]. `null` when the source gives no setpoint. Units: 1.
+    ///Constraint: minimum=0, maximum=1
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub power_factor_setpoint: Option<f64>,
     ///Operating cost of generation. or MarketBidCost
     pub operation_cost: RenewableDispatchOperationCost,
     ///Base power of the unit for per unitization. Units: MVA.
@@ -6267,9 +6206,9 @@ impl AsRef<str> for ProbabilisticTimeSeriesType {
         self.as_str()
     }
 }
-/**A static power load, most commonly used for operational models such as power flow and operational optimizations.
+/**A static power load that consumes a set amount of power.
 
-This load consumes a set amount of power (set by `active_power` for a power flow simulation or a `max_active_power` time series for an operational simulation). For loads that can be compensated for load interruptions through demand response programs, see `InterruptiblePowerLoad`. For voltage-dependent loads used in dynamics modeling, see `StandardLoad`.*/
+For loads that can be compensated for load interruptions through demand response programs, see `InterruptiblePowerLoad`. For voltage-dependent loads used in dynamics modeling, see `StandardLoad`.*/
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct PowerLoad {
@@ -6277,13 +6216,13 @@ pub struct PowerLoad {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///ID of the bus that this component is connected to.
     pub bus: i64,
-    ///Initial steady-state active power demand. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    ///Active power demand at the operating point that the data describes, for example a power flow case. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
     pub active_power: f64,
-    ///Initial steady-state reactive power demand. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    ///Reactive power demand at the operating point that the data describes, for example a power flow case. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
     pub reactive_power: f64,
     ///Base power of the unit for per unitization. Units: MVA.
     pub base_power: f64,
@@ -6583,7 +6522,7 @@ pub struct OnlineReserve {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///The saturation time frame to provide reserve contribution. Units: min.
     pub time_frame: f64,
@@ -6614,7 +6553,7 @@ pub struct OfflineReserve {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///The saturation time frame to provide reserve contribution. Units: min.
     pub time_frame: f64,
@@ -6725,7 +6664,7 @@ pub struct NodalHVDCTransportTechnology {
     pub name: String,
     ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
-    ///Corresponding type to be used in PCM modeling.
+    ///Name of the operations component type that corresponds to this technology.
     pub power_systems_type: String,
     ///Start node for transport technology.
     pub start_node: i64,
@@ -6737,7 +6676,7 @@ pub struct NodalHVDCTransportTechnology {
     pub capital_costs: Option<CapitalCost>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub line_loss: Option<ValueCurve>,
-    ///Used for integer investment decisions. Represents the rating capacity of individual new lines. Units: MW.
+    ///Represents the rating capacity of individual new lines. Units: MW.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unit_size: Option<f64>,
     pub financial_data: TechnologyFinancialData,
@@ -6752,7 +6691,7 @@ pub struct NodalACTransportTechnology {
     pub name: String,
     ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
-    ///Corresponding type to be used in PCM modeling.
+    ///Name of the operations component type that corresponds to this technology.
     pub power_systems_type: String,
     ///Start node for transport technology.
     pub start_node: i64,
@@ -6768,7 +6707,7 @@ pub struct NodalACTransportTechnology {
     ///Voltage rating of transmission line. Units: kV.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub voltage: Option<f64>,
-    ///Used for integer investment decisions. Represents the rating capacity of individual new lines. Units: MW.
+    ///Represents the rating capacity of individual new lines. Units: MW.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unit_size: Option<f64>,
     ///Series reactance for a line. Units: ohm.
@@ -6786,13 +6725,13 @@ pub struct MotorLoad {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `MotorLoad`) must have unique names, but components of different types (e.g., `MotorLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///ID of the bus that this component is connected to.
     pub bus: i64,
-    ///Initial steady-state active power demand. A positive value indicates power consumption. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    ///Active power demand at the operating point that the data describes, for example a power flow case. A positive value indicates power consumption. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
     pub active_power: f64,
-    ///Initial steady-state reactive power demand. A positive value indicates reactive power consumption. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    ///Reactive power demand at the operating point that the data describes, for example a power flow case. A positive value indicates reactive power consumption. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
     pub reactive_power: f64,
     ///Base power of the unit for per unitization. Units: MVA.
     pub base_power: f64,
@@ -6859,6 +6798,679 @@ pub struct LossCurve {
     pub power_units: UnitSystem,
     pub value_curve: LossValueCurve,
 }
+/**A logical generation unit: a market-facing unit that the operator dispatches and commits as one resource, such as one configuration of a combined cycle plant.
+
+A logical unit holds its own limits, ramps, start-up data and costs, independent of the physical units behind it. It has the start-up representation of `ThermalMultiStart`, with no dynamic model.*/
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct LogicalGenerationUnit {
+    ///Unique integer identifier for this component.
+    pub id: i64,
+    ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
+    pub name: String,
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
+    pub available: bool,
+    pub status: OperationalStates,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub commitment_mode: Option<CommitmentModes>,
+    ///ID of the bus that this component is connected to.
+    pub bus: i64,
+    ///Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub active_power_setpoint: Option<f64>,
+    ///Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub reactive_power_setpoint: Option<f64>,
+    ///Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .
+    pub rating: f64,
+    pub prime_mover_type: PrimeMovers,
+    pub fuel: ThermalFuels,
+    pub active_power_limits: MinMax,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reactive_power_limits: Option<MinMax>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ramp_limits: Option<UpDown>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub power_trajectory: Option<StartUpShutDown>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub time_limits: Option<UpDown>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub start_time_limits: Option<StartUpStages>,
+    ///Number of start-up based on turbine temperature, where `1` = *hot*, `2` = *warm*, and `3` = *cold*.
+    pub start_types: i64,
+    ///Operating cost of generation.
+    pub operation_cost: LogicalGenerationUnitOperationCost,
+    ///Base power of the unit for per unitization. Units: MVA.
+    pub base_power: f64,
+    pub power_units: UnitSystem,
+    ///Time the unit has been in its current status. Units: min.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub time_at_status: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub switching_times: Option<UpDown>,
+}
+///Thermal fuels that reflect options in the EIA annual energy review.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
+pub enum ThermalFuels {
+    #[default]
+    #[serde(rename = "ANTHRACITE_COAL")]
+    AnthraciteCoal,
+    #[serde(rename = "BITUMINOUS_COAL")]
+    BituminousCoal,
+    #[serde(rename = "LIGNITE_COAL")]
+    LigniteCoal,
+    #[serde(rename = "SUBBITUMINOUS_COAL")]
+    SubbituminousCoal,
+    #[serde(rename = "WASTE_COAL")]
+    WasteCoal,
+    #[serde(rename = "REFINED_COAL")]
+    RefinedCoal,
+    #[serde(rename = "SYNTHESIS_GAS_COAL")]
+    SynthesisGasCoal,
+    #[serde(rename = "DISTILLATE_FUEL_OIL")]
+    DistillateFuelOil,
+    #[serde(rename = "JET_FUEL")]
+    JetFuel,
+    #[serde(rename = "KEROSENE")]
+    Kerosene,
+    #[serde(rename = "PETROLEUM_COKE")]
+    PetroleumCoke,
+    #[serde(rename = "RESIDUAL_FUEL_OIL")]
+    ResidualFuelOil,
+    #[serde(rename = "PROPANE")]
+    Propane,
+    #[serde(rename = "SYNTHESIS_GAS_PETROLEUM_COKE")]
+    SynthesisGasPetroleumCoke,
+    #[serde(rename = "WASTE_OIL")]
+    WasteOil,
+    #[serde(rename = "BLAST_FURNACE_GAS")]
+    BlastFurnaceGas,
+    #[serde(rename = "NATURAL_GAS")]
+    NaturalGas,
+    #[serde(rename = "OTHER_GAS")]
+    OtherGas,
+    #[serde(rename = "AG_BYPRODUCT")]
+    AgByproduct,
+    #[serde(rename = "MUNICIPAL_WASTE")]
+    MunicipalWaste,
+    #[serde(rename = "OTHER_BIOMASS_SOLIDS")]
+    OtherBiomassSolids,
+    #[serde(rename = "WOOD_WASTE_SOLIDS")]
+    WoodWasteSolids,
+    #[serde(rename = "OTHER_BIOMASS_LIQUIDS")]
+    OtherBiomassLiquids,
+    #[serde(rename = "SLUDGE_WASTE")]
+    SludgeWaste,
+    #[serde(rename = "BLACK_LIQUOR")]
+    BlackLiquor,
+    #[serde(rename = "WOOD_WASTE_LIQUIDS")]
+    WoodWasteLiquids,
+    #[serde(rename = "LANDFILL_GAS")]
+    LandfillGas,
+    #[serde(rename = "OTHER_BIOMASS_GAS")]
+    OtherBiomassGas,
+    #[serde(rename = "NUCLEAR")]
+    Nuclear,
+    #[serde(rename = "WASTE_HEAT")]
+    WasteHeat,
+    #[serde(rename = "TIRE_DERIVED_FUEL")]
+    TireDerivedFuel,
+    #[serde(rename = "COAL")]
+    Coal,
+    #[serde(rename = "GEOTHERMAL")]
+    Geothermal,
+    #[serde(rename = "OTHER")]
+    Other,
+}
+impl ThermalFuels {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::AnthraciteCoal => "ANTHRACITE_COAL",
+            Self::BituminousCoal => "BITUMINOUS_COAL",
+            Self::LigniteCoal => "LIGNITE_COAL",
+            Self::SubbituminousCoal => "SUBBITUMINOUS_COAL",
+            Self::WasteCoal => "WASTE_COAL",
+            Self::RefinedCoal => "REFINED_COAL",
+            Self::SynthesisGasCoal => "SYNTHESIS_GAS_COAL",
+            Self::DistillateFuelOil => "DISTILLATE_FUEL_OIL",
+            Self::JetFuel => "JET_FUEL",
+            Self::Kerosene => "KEROSENE",
+            Self::PetroleumCoke => "PETROLEUM_COKE",
+            Self::ResidualFuelOil => "RESIDUAL_FUEL_OIL",
+            Self::Propane => "PROPANE",
+            Self::SynthesisGasPetroleumCoke => "SYNTHESIS_GAS_PETROLEUM_COKE",
+            Self::WasteOil => "WASTE_OIL",
+            Self::BlastFurnaceGas => "BLAST_FURNACE_GAS",
+            Self::NaturalGas => "NATURAL_GAS",
+            Self::OtherGas => "OTHER_GAS",
+            Self::AgByproduct => "AG_BYPRODUCT",
+            Self::MunicipalWaste => "MUNICIPAL_WASTE",
+            Self::OtherBiomassSolids => "OTHER_BIOMASS_SOLIDS",
+            Self::WoodWasteSolids => "WOOD_WASTE_SOLIDS",
+            Self::OtherBiomassLiquids => "OTHER_BIOMASS_LIQUIDS",
+            Self::SludgeWaste => "SLUDGE_WASTE",
+            Self::BlackLiquor => "BLACK_LIQUOR",
+            Self::WoodWasteLiquids => "WOOD_WASTE_LIQUIDS",
+            Self::LandfillGas => "LANDFILL_GAS",
+            Self::OtherBiomassGas => "OTHER_BIOMASS_GAS",
+            Self::Nuclear => "NUCLEAR",
+            Self::WasteHeat => "WASTE_HEAT",
+            Self::TireDerivedFuel => "TIRE_DERIVED_FUEL",
+            Self::Coal => "COAL",
+            Self::Geothermal => "GEOTHERMAL",
+            Self::Other => "OTHER",
+        }
+    }
+}
+impl ::std::fmt::Display for ThermalFuels {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+impl AsRef<str> for ThermalFuels {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
+///A pair of values, one for the start-up phase and one for the shut-down phase of a unit's cycle.
+#[derive(Debug, Clone, Deserialize, Serialize, Default, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct StartUpShutDown {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub startup: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shutdown: Option<f64>,
+}
+///Operating cost of generation.
+#[derive(Debug, Clone, PartialEq)]
+pub enum LogicalGenerationUnitOperationCost {
+    ThermalGenerationCost(ThermalGenerationCost),
+    MarketBidCost(MarketBidCost),
+    MarketBidTimeSeriesCost(MarketBidTimeSeriesCost),
+    ImportExportTimeSeriesCost(ImportExportTimeSeriesCost),
+}
+impl serde::Serialize for LogicalGenerationUnitOperationCost {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        match self {
+            Self::ThermalGenerationCost(payload) => {
+                let mut value = serde_json::to_value(payload).map_err(serde::ser::Error::custom)?;
+                let object = value.as_object_mut().ok_or_else(|| {
+                    serde::ser::Error::custom(concat!(
+                        "discriminated union variant `",
+                        stringify!(ThermalGenerationCost),
+                        "` did not serialize as an object",
+                    ))
+                })?;
+                match object.get("cost_type") {
+                    Some(serde_json::Value::String(tag)) if matches!(tag.as_str(), "THERMAL") => {}
+                    Some(serde_json::Value::String(tag)) => {
+                        return Err(serde::ser::Error::custom(format!(
+                            "discriminator `{}` value `{tag}` is not valid for variant `{}`",
+                            "cost_type",
+                            stringify!(ThermalGenerationCost),
+                        )));
+                    }
+                    Some(_) => {
+                        return Err(serde::ser::Error::custom(concat!(
+                            "discriminator `",
+                            "cost_type",
+                            "` did not serialize as a string",
+                        )));
+                    }
+                    None => {
+                        object.insert(
+                            "cost_type".to_string(),
+                            serde_json::Value::String("THERMAL".to_string()),
+                        );
+                    }
+                }
+                value.serialize(serializer)
+            }
+            Self::MarketBidCost(payload) => {
+                let mut value = serde_json::to_value(payload).map_err(serde::ser::Error::custom)?;
+                let object = value.as_object_mut().ok_or_else(|| {
+                    serde::ser::Error::custom(concat!(
+                        "discriminated union variant `",
+                        stringify!(MarketBidCost),
+                        "` did not serialize as an object",
+                    ))
+                })?;
+                match object.get("cost_type") {
+                    Some(serde_json::Value::String(tag))
+                        if matches!(tag.as_str(), "MARKET_BID") => {}
+                    Some(serde_json::Value::String(tag)) => {
+                        return Err(serde::ser::Error::custom(format!(
+                            "discriminator `{}` value `{tag}` is not valid for variant `{}`",
+                            "cost_type",
+                            stringify!(MarketBidCost),
+                        )));
+                    }
+                    Some(_) => {
+                        return Err(serde::ser::Error::custom(concat!(
+                            "discriminator `",
+                            "cost_type",
+                            "` did not serialize as a string",
+                        )));
+                    }
+                    None => {
+                        object.insert(
+                            "cost_type".to_string(),
+                            serde_json::Value::String("MARKET_BID".to_string()),
+                        );
+                    }
+                }
+                value.serialize(serializer)
+            }
+            Self::MarketBidTimeSeriesCost(payload) => {
+                let mut value = serde_json::to_value(payload).map_err(serde::ser::Error::custom)?;
+                let object = value.as_object_mut().ok_or_else(|| {
+                    serde::ser::Error::custom(concat!(
+                        "discriminated union variant `",
+                        stringify!(MarketBidTimeSeriesCost),
+                        "` did not serialize as an object",
+                    ))
+                })?;
+                match object.get("cost_type") {
+                    Some(serde_json::Value::String(tag))
+                        if matches!(tag.as_str(), "MARKET_BID_TIME_SERIES") => {}
+                    Some(serde_json::Value::String(tag)) => {
+                        return Err(serde::ser::Error::custom(format!(
+                            "discriminator `{}` value `{tag}` is not valid for variant `{}`",
+                            "cost_type",
+                            stringify!(MarketBidTimeSeriesCost),
+                        )));
+                    }
+                    Some(_) => {
+                        return Err(serde::ser::Error::custom(concat!(
+                            "discriminator `",
+                            "cost_type",
+                            "` did not serialize as a string",
+                        )));
+                    }
+                    None => {
+                        object.insert(
+                            "cost_type".to_string(),
+                            serde_json::Value::String("MARKET_BID_TIME_SERIES".to_string()),
+                        );
+                    }
+                }
+                value.serialize(serializer)
+            }
+            Self::ImportExportTimeSeriesCost(payload) => {
+                let mut value = serde_json::to_value(payload).map_err(serde::ser::Error::custom)?;
+                let object = value.as_object_mut().ok_or_else(|| {
+                    serde::ser::Error::custom(concat!(
+                        "discriminated union variant `",
+                        stringify!(ImportExportTimeSeriesCost),
+                        "` did not serialize as an object",
+                    ))
+                })?;
+                match object.get("cost_type") {
+                    Some(serde_json::Value::String(tag))
+                        if matches!(tag.as_str(), "IMPORT_EXPORT_TIME_SERIES") => {}
+                    Some(serde_json::Value::String(tag)) => {
+                        return Err(serde::ser::Error::custom(format!(
+                            "discriminator `{}` value `{tag}` is not valid for variant `{}`",
+                            "cost_type",
+                            stringify!(ImportExportTimeSeriesCost),
+                        )));
+                    }
+                    Some(_) => {
+                        return Err(serde::ser::Error::custom(concat!(
+                            "discriminator `",
+                            "cost_type",
+                            "` did not serialize as a string",
+                        )));
+                    }
+                    None => {
+                        object.insert(
+                            "cost_type".to_string(),
+                            serde_json::Value::String("IMPORT_EXPORT_TIME_SERIES".to_string()),
+                        );
+                    }
+                }
+                value.serialize(serializer)
+            }
+        }
+    }
+}
+impl<'de> serde::Deserialize<'de> for LogicalGenerationUnitOperationCost {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let value = serde_json::Value::deserialize(deserializer)?;
+        let discriminator = match value.get("cost_type") {
+            Some(serde_json::Value::String(discriminator)) => Some(discriminator.as_str()),
+            Some(_) => {
+                return Err(serde::de::Error::custom(concat!(
+                    "non-string discriminator `",
+                    "cost_type",
+                    "`",
+                )));
+            }
+            None => None,
+        };
+        match discriminator {
+            Some(discriminator) => match discriminator {
+                "THERMAL" => {
+                    let primary_error =
+                        match serde_json::from_value::<ThermalGenerationCost>(value.clone()) {
+                            Ok(payload) => {
+                                return Ok(Self::ThermalGenerationCost(payload));
+                            }
+                            Err(error) => error,
+                        };
+                    let mut structural_match: Option<(Self, &'static str)> = None;
+                    if let Ok(payload) = serde_json::from_value::<MarketBidCost>(value.clone()) {
+                        if let Some((_, first_name)) = &structural_match {
+                            return Err(
+                                    serde::de::Error::custom(
+                                        format!(
+                                            "discriminator `{}` value `{}` did not fit its mapped branch and structurally matched both `{}` and `{}`",
+                                            "cost_type", "THERMAL", first_name,
+                                            stringify!(MarketBidCost),
+                                        ),
+                                    ),
+                                );
+                        }
+                        structural_match =
+                            Some((Self::MarketBidCost(payload), stringify!(MarketBidCost)));
+                    }
+                    if let Ok(payload) =
+                        serde_json::from_value::<MarketBidTimeSeriesCost>(value.clone())
+                    {
+                        if let Some((_, first_name)) = &structural_match {
+                            return Err(
+                                    serde::de::Error::custom(
+                                        format!(
+                                            "discriminator `{}` value `{}` did not fit its mapped branch and structurally matched both `{}` and `{}`",
+                                            "cost_type", "THERMAL", first_name,
+                                            stringify!(MarketBidTimeSeriesCost),
+                                        ),
+                                    ),
+                                );
+                        }
+                        structural_match = Some((
+                            Self::MarketBidTimeSeriesCost(payload),
+                            stringify!(MarketBidTimeSeriesCost),
+                        ));
+                    }
+                    if let Ok(payload) =
+                        serde_json::from_value::<ImportExportTimeSeriesCost>(value.clone())
+                    {
+                        if let Some((_, first_name)) = &structural_match {
+                            return Err(
+                                    serde::de::Error::custom(
+                                        format!(
+                                            "discriminator `{}` value `{}` did not fit its mapped branch and structurally matched both `{}` and `{}`",
+                                            "cost_type", "THERMAL", first_name,
+                                            stringify!(ImportExportTimeSeriesCost),
+                                        ),
+                                    ),
+                                );
+                        }
+                        structural_match = Some((
+                            Self::ImportExportTimeSeriesCost(payload),
+                            stringify!(ImportExportTimeSeriesCost),
+                        ));
+                    }
+                    match structural_match {
+                        Some((payload, _)) => Ok(payload),
+                        None => Err(serde::de::Error::custom(primary_error)),
+                    }
+                }
+                "MARKET_BID" => {
+                    let primary_error = match serde_json::from_value::<MarketBidCost>(value.clone())
+                    {
+                        Ok(payload) => return Ok(Self::MarketBidCost(payload)),
+                        Err(error) => error,
+                    };
+                    let mut structural_match: Option<(Self, &'static str)> = None;
+                    if let Ok(payload) =
+                        serde_json::from_value::<ThermalGenerationCost>(value.clone())
+                    {
+                        if let Some((_, first_name)) = &structural_match {
+                            return Err(
+                                    serde::de::Error::custom(
+                                        format!(
+                                            "discriminator `{}` value `{}` did not fit its mapped branch and structurally matched both `{}` and `{}`",
+                                            "cost_type", "MARKET_BID", first_name,
+                                            stringify!(ThermalGenerationCost),
+                                        ),
+                                    ),
+                                );
+                        }
+                        structural_match = Some((
+                            Self::ThermalGenerationCost(payload),
+                            stringify!(ThermalGenerationCost),
+                        ));
+                    }
+                    if let Ok(payload) =
+                        serde_json::from_value::<MarketBidTimeSeriesCost>(value.clone())
+                    {
+                        if let Some((_, first_name)) = &structural_match {
+                            return Err(
+                                    serde::de::Error::custom(
+                                        format!(
+                                            "discriminator `{}` value `{}` did not fit its mapped branch and structurally matched both `{}` and `{}`",
+                                            "cost_type", "MARKET_BID", first_name,
+                                            stringify!(MarketBidTimeSeriesCost),
+                                        ),
+                                    ),
+                                );
+                        }
+                        structural_match = Some((
+                            Self::MarketBidTimeSeriesCost(payload),
+                            stringify!(MarketBidTimeSeriesCost),
+                        ));
+                    }
+                    if let Ok(payload) =
+                        serde_json::from_value::<ImportExportTimeSeriesCost>(value.clone())
+                    {
+                        if let Some((_, first_name)) = &structural_match {
+                            return Err(
+                                    serde::de::Error::custom(
+                                        format!(
+                                            "discriminator `{}` value `{}` did not fit its mapped branch and structurally matched both `{}` and `{}`",
+                                            "cost_type", "MARKET_BID", first_name,
+                                            stringify!(ImportExportTimeSeriesCost),
+                                        ),
+                                    ),
+                                );
+                        }
+                        structural_match = Some((
+                            Self::ImportExportTimeSeriesCost(payload),
+                            stringify!(ImportExportTimeSeriesCost),
+                        ));
+                    }
+                    match structural_match {
+                        Some((payload, _)) => Ok(payload),
+                        None => Err(serde::de::Error::custom(primary_error)),
+                    }
+                }
+                "MARKET_BID_TIME_SERIES" => {
+                    let primary_error =
+                        match serde_json::from_value::<MarketBidTimeSeriesCost>(value.clone()) {
+                            Ok(payload) => {
+                                return Ok(Self::MarketBidTimeSeriesCost(payload));
+                            }
+                            Err(error) => error,
+                        };
+                    let mut structural_match: Option<(Self, &'static str)> = None;
+                    if let Ok(payload) =
+                        serde_json::from_value::<ThermalGenerationCost>(value.clone())
+                    {
+                        if let Some((_, first_name)) = &structural_match {
+                            return Err(
+                                    serde::de::Error::custom(
+                                        format!(
+                                            "discriminator `{}` value `{}` did not fit its mapped branch and structurally matched both `{}` and `{}`",
+                                            "cost_type", "MARKET_BID_TIME_SERIES", first_name,
+                                            stringify!(ThermalGenerationCost),
+                                        ),
+                                    ),
+                                );
+                        }
+                        structural_match = Some((
+                            Self::ThermalGenerationCost(payload),
+                            stringify!(ThermalGenerationCost),
+                        ));
+                    }
+                    if let Ok(payload) = serde_json::from_value::<MarketBidCost>(value.clone()) {
+                        if let Some((_, first_name)) = &structural_match {
+                            return Err(
+                                    serde::de::Error::custom(
+                                        format!(
+                                            "discriminator `{}` value `{}` did not fit its mapped branch and structurally matched both `{}` and `{}`",
+                                            "cost_type", "MARKET_BID_TIME_SERIES", first_name,
+                                            stringify!(MarketBidCost),
+                                        ),
+                                    ),
+                                );
+                        }
+                        structural_match =
+                            Some((Self::MarketBidCost(payload), stringify!(MarketBidCost)));
+                    }
+                    if let Ok(payload) =
+                        serde_json::from_value::<ImportExportTimeSeriesCost>(value.clone())
+                    {
+                        if let Some((_, first_name)) = &structural_match {
+                            return Err(
+                                    serde::de::Error::custom(
+                                        format!(
+                                            "discriminator `{}` value `{}` did not fit its mapped branch and structurally matched both `{}` and `{}`",
+                                            "cost_type", "MARKET_BID_TIME_SERIES", first_name,
+                                            stringify!(ImportExportTimeSeriesCost),
+                                        ),
+                                    ),
+                                );
+                        }
+                        structural_match = Some((
+                            Self::ImportExportTimeSeriesCost(payload),
+                            stringify!(ImportExportTimeSeriesCost),
+                        ));
+                    }
+                    match structural_match {
+                        Some((payload, _)) => Ok(payload),
+                        None => Err(serde::de::Error::custom(primary_error)),
+                    }
+                }
+                "IMPORT_EXPORT_TIME_SERIES" => {
+                    let primary_error =
+                        match serde_json::from_value::<ImportExportTimeSeriesCost>(value.clone()) {
+                            Ok(payload) => {
+                                return Ok(Self::ImportExportTimeSeriesCost(payload));
+                            }
+                            Err(error) => error,
+                        };
+                    let mut structural_match: Option<(Self, &'static str)> = None;
+                    if let Ok(payload) =
+                        serde_json::from_value::<ThermalGenerationCost>(value.clone())
+                    {
+                        if let Some((_, first_name)) = &structural_match {
+                            return Err(
+                                    serde::de::Error::custom(
+                                        format!(
+                                            "discriminator `{}` value `{}` did not fit its mapped branch and structurally matched both `{}` and `{}`",
+                                            "cost_type", "IMPORT_EXPORT_TIME_SERIES", first_name,
+                                            stringify!(ThermalGenerationCost),
+                                        ),
+                                    ),
+                                );
+                        }
+                        structural_match = Some((
+                            Self::ThermalGenerationCost(payload),
+                            stringify!(ThermalGenerationCost),
+                        ));
+                    }
+                    if let Ok(payload) = serde_json::from_value::<MarketBidCost>(value.clone()) {
+                        if let Some((_, first_name)) = &structural_match {
+                            return Err(
+                                    serde::de::Error::custom(
+                                        format!(
+                                            "discriminator `{}` value `{}` did not fit its mapped branch and structurally matched both `{}` and `{}`",
+                                            "cost_type", "IMPORT_EXPORT_TIME_SERIES", first_name,
+                                            stringify!(MarketBidCost),
+                                        ),
+                                    ),
+                                );
+                        }
+                        structural_match =
+                            Some((Self::MarketBidCost(payload), stringify!(MarketBidCost)));
+                    }
+                    if let Ok(payload) =
+                        serde_json::from_value::<MarketBidTimeSeriesCost>(value.clone())
+                    {
+                        if let Some((_, first_name)) = &structural_match {
+                            return Err(
+                                    serde::de::Error::custom(
+                                        format!(
+                                            "discriminator `{}` value `{}` did not fit its mapped branch and structurally matched both `{}` and `{}`",
+                                            "cost_type", "IMPORT_EXPORT_TIME_SERIES", first_name,
+                                            stringify!(MarketBidTimeSeriesCost),
+                                        ),
+                                    ),
+                                );
+                        }
+                        structural_match = Some((
+                            Self::MarketBidTimeSeriesCost(payload),
+                            stringify!(MarketBidTimeSeriesCost),
+                        ));
+                    }
+                    match structural_match {
+                        Some((payload, _)) => Ok(payload),
+                        None => Err(serde::de::Error::custom(primary_error)),
+                    }
+                }
+                other => Err(serde::de::Error::custom(format!(
+                    "unknown discriminator value `{other}` for `{}`",
+                    "cost_type",
+                ))),
+            },
+            None => {
+                let mut structural_match: Option<(Self, &'static str)> = None;
+                if let Ok(payload) = serde_json::from_value::<ThermalGenerationCost>(value.clone())
+                {
+                    if let Some((_, first_name)) = &structural_match {
+                        return Err(serde::de::Error::custom(format!(
+                            "missing discriminator `{}` structurally matched both `{}` and `{}`",
+                            "cost_type",
+                            first_name,
+                            stringify!(ThermalGenerationCost),
+                        )));
+                    }
+                    structural_match = Some((
+                        Self::ThermalGenerationCost(payload),
+                        stringify!(ThermalGenerationCost),
+                    ));
+                }
+                if let Ok(payload) = serde_json::from_value::<MarketBidCost>(value.clone()) {
+                    if let Some((_, first_name)) = &structural_match {
+                        return Err(serde::de::Error::custom(format!(
+                            "missing discriminator `{}` structurally matched both `{}` and `{}`",
+                            "cost_type",
+                            first_name,
+                            stringify!(MarketBidCost),
+                        )));
+                    }
+                    structural_match =
+                        Some((Self::MarketBidCost(payload), stringify!(MarketBidCost)));
+                }
+                structural_match.map(|(payload, _)| payload).ok_or_else(|| {
+                    serde::de::Error::custom(concat!(
+                        "missing string discriminator `",
+                        "cost_type",
+                        "` and no tagless branch matched",
+                    ))
+                })
+            }
+        }
+    }
+}
 ///A load zone for electricity price analysis. The load zone can be specified when defining each `ACBus` or `DCBus` in the zone.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -6883,12 +7495,8 @@ pub struct Line {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
-    ///Initial condition of active power flow on the line. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
-    pub active_power_flow: f64,
-    ///Initial condition of reactive power flow on the line. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
-    pub reactive_power_flow: f64,
     ///An `Arc` defining this line `from` a bus `to` another bus.
     pub arc: i64,
     ///Resistance. Units: per parameter_units — NATURAL_UNITS: ohm, COMPONENT_BASE: pu .
@@ -6964,7 +7572,7 @@ pub struct InterruptibleStandardLoad {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `InterruptibleStandardLoad`) must have unique names, but components of different types (e.g., `InterruptibleStandardLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///ID of the bus that this component is connected to.
     pub bus: i64,
@@ -7495,13 +8103,13 @@ pub struct InterruptiblePowerLoad {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///ID of the bus that this component is connected to.
     pub bus: i64,
-    ///Initial steady state active power demand. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    ///Active power demand at the operating point that the data describes, for example a power flow case. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
     pub active_power: f64,
-    ///Initial steady state reactive power demand. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    ///Reactive power demand at the operating point that the data describes, for example a power flow case. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
     pub reactive_power: f64,
     ///Maximum active power that this load can demand. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
     pub max_active_power: f64,
@@ -8029,14 +8637,12 @@ pub struct InterconnectingConverter {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///ID of the bus on the AC side of this converter.
     pub bus: i64,
     ///ID of the bus on the DC side of this converter.
     pub dc_bus: i64,
-    ///Active power on the DC side. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
-    pub active_power: f64,
     ///Maximum output power rating of the converter. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .
     pub rating: f64,
     pub active_power_limits: MinMax,
@@ -8045,18 +8651,13 @@ pub struct InterconnectingConverter {
     pub power_units: UnitSystem,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reactive_power_limits: Option<MinMax>,
-    ///DC current on the converter. Units: kA.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub dc_current: Option<f64>,
     ///Maximum stable dc current limits. 9999 means no limit. Units: kA.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_dc_current: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub loss_function: Option<CurrentLossCurve>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub dc_control: Option<VSCDCControlModes>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub ac_control: Option<VSCACControlModes>,
+    pub dc_control: VSCDCControlModes,
+    pub ac_control: VSCACControlModes,
     ///Active-power order of the converter, used when `dc_control` is `DC_POWER`; `null` otherwise. Positive means the converter supplies power to the AC network; negative means it withdraws power from it. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
     #[serde(
         skip_serializing_if = "Option::is_none",
@@ -8064,17 +8665,17 @@ pub struct InterconnectingConverter {
         deserialize_with = "tri_state_serde::deserialize"
     )]
     pub dc_power_setpoint: Option<Option<f64>>,
-    ///DC-side voltage target of the converter, used when `dc_control` is `DC_VOLTAGE` or `DC_VOLTAGE_DROOP`; `null` otherwise. Units: kV.
+    ///Rated DC voltage of the converter; 0.0 means unspecified. Units: kV.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rated_dc_voltage: Option<f64>,
+    ///Reactive power setpoint of the converter, injected into the AC bus. Required when `ac_control` is `AC_REACTIVE_POWER`; `null` otherwise. The solved reactive power is an output. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
     #[serde(
         skip_serializing_if = "Option::is_none",
         default,
         deserialize_with = "tri_state_serde::deserialize"
     )]
-    pub dc_voltage_setpoint: Option<Option<f64>>,
-    ///Rated DC voltage of the converter, the base for `dc_voltage_setpoint` and `voltage_limits`; 0.0 means unspecified. Units: kV.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub rated_dc_voltage: Option<f64>,
-    ///Power-factor setpoint of the converter, used when `ac_control` is `AC_REACTIVE_POWER`; `null` otherwise. Units: 1.
+    pub reactive_power_setpoint: Option<Option<f64>>,
+    ///Target power factor of the converter AC injection, required when `ac_control` is `AC_POWER_FACTOR`; `null` otherwise. Units: 1.
     ///Constraint: minimum=-1, maximum=1
     #[serde(
         skip_serializing_if = "Option::is_none",
@@ -8085,7 +8686,7 @@ pub struct InterconnectingConverter {
     ///Rated AC voltage at the converter's AC terminal; 0.0 means unspecified. Units: kV.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rated_ac_voltage: Option<f64>,
-    ///DC-voltage droop gain on the converter, used when `dc_control` is `DC_VOLTAGE_DROOP`: `V_dc = dc_voltage_setpoint - dc_voltage_droop * P_c`, with `V_dc` in kV and `P_c` in MW regardless of `power_units`. A value of 0.0 disables droop. Units: kV/MW.
+    ///DC-voltage droop gain on the converter, used when `dc_control` is `DC_VOLTAGE_DROOP`: `V_dc = V_set - dc_voltage_droop * P_c`, where `V_set` is the `voltage_setpoint` of `dc_bus`, with `V_dc` and `V_set` in kV and `P_c` in MW regardless of `power_units`. A value of 0.0 disables droop. Units: kV/MW.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dc_voltage_droop: Option<f64>,
     ///ID of the AC bus whose voltage the converter regulates when `ac_control` is `AC_VOLTAGE`, to the `voltage_setpoint` of that bus; null regulates the converter's own AC bus. A value equal to `bus` is invalid.
@@ -8108,10 +8709,12 @@ pub struct InterconnectingConverter {
     )]
     pub dynamic_injector: Option<Option<i64>>,
 }
-///DC-side control mode of a voltage-source-converter (VSC) terminal. DC_POWER: converter controls active power transferred to the DC side. DC_VOLTAGE: converter controls the DC-side voltage. DC_VOLTAGE_DROOP: P-Vdc droop, V_dc = dc_setpoint - droop_gain * P_c.
+///DC-side control mode of a voltage-source-converter (VSC) terminal. UNDEFINED: the input data gives no mode, and no mode-selected setpoint is required. DC_POWER: converter controls active power transferred to the DC side. DC_VOLTAGE: converter controls the DC-side voltage. DC_VOLTAGE_DROOP: P-Vdc droop, V_dc = dc_setpoint - droop_gain * P_c.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
 pub enum VSCDCControlModes {
     #[default]
+    #[serde(rename = "UNDEFINED")]
+    Undefined,
     #[serde(rename = "DC_POWER")]
     DcPower,
     #[serde(rename = "DC_VOLTAGE")]
@@ -8122,6 +8725,7 @@ pub enum VSCDCControlModes {
 impl VSCDCControlModes {
     pub fn as_str(&self) -> &'static str {
         match self {
+            Self::Undefined => "UNDEFINED",
             Self::DcPower => "DC_POWER",
             Self::DcVoltage => "DC_VOLTAGE",
             Self::DcVoltageDroop => "DC_VOLTAGE_DROOP",
@@ -8138,19 +8742,25 @@ impl AsRef<str> for VSCDCControlModes {
         self.as_str()
     }
 }
-///AC-side control mode of a voltage-source-converter (VSC) terminal. AC_REACTIVE_POWER: converter controls reactive power / fixed power factor. AC_VOLTAGE: converter holds the voltage magnitude of its regulated AC bus at the `voltage_setpoint` of that bus.
+///AC-side control mode of a voltage-source-converter (VSC) terminal. UNDEFINED: the input data gives no mode, and no mode-selected setpoint is required. AC_REACTIVE_POWER: converter holds its reactive power injection at its reactive power setpoint. AC_POWER_FACTOR: converter holds the power factor of its AC injection at its power factor setpoint. AC_VOLTAGE: converter holds the voltage magnitude of its regulated AC bus at the `voltage_setpoint` of that bus.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
 pub enum VSCACControlModes {
     #[default]
+    #[serde(rename = "UNDEFINED")]
+    Undefined,
     #[serde(rename = "AC_REACTIVE_POWER")]
     AcReactivePower,
+    #[serde(rename = "AC_POWER_FACTOR")]
+    AcPowerFactor,
     #[serde(rename = "AC_VOLTAGE")]
     AcVoltage,
 }
 impl VSCACControlModes {
     pub fn as_str(&self) -> &'static str {
         match self {
+            Self::Undefined => "UNDEFINED",
             Self::AcReactivePower => "AC_REACTIVE_POWER",
+            Self::AcPowerFactor => "AC_POWER_FACTOR",
             Self::AcVoltage => "AC_VOLTAGE",
         }
     }
@@ -8416,7 +9026,7 @@ pub struct HydroTurbineGov {
     ///Turbine damping
     #[serde(rename = "D_T")]
     pub d_t: f64,
-    ///No power flow
+    ///No-load water flow.
     pub q_nl: f64,
     ///Reference load set-point
     #[serde(rename = "P_ref", skip_serializing_if = "Option::is_none")]
@@ -8430,7 +9040,7 @@ pub struct HydroTurbine {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///ID of the bus that this component is connected to.
     pub bus: i64,
@@ -8441,10 +9051,12 @@ pub struct HydroTurbine {
         deserialize_with = "tri_state_serde::deserialize"
     )]
     pub remote_regulated_bus: Option<Option<i64>>,
-    ///Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
-    pub active_power: f64,
-    ///Initial reactive power set point of the unit. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
-    pub reactive_power: f64,
+    ///Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub active_power_setpoint: Option<f64>,
+    ///Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub reactive_power_setpoint: Option<f64>,
     ///Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .
     pub rating: f64,
     pub active_power_limits: MinMax,
@@ -8471,7 +9083,8 @@ pub struct HydroTurbine {
     pub time_limits: Option<UpDown>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub outflow_limits: Option<MinMax>,
-    ///Turbine efficiency [0, 1.0]. Units: 1.
+    ///Turbine efficiency (0, 1.0]. Must be greater than zero. Units: 1.
+    ///Constraint: maximum=1, exclusiveMinimum=0
     #[serde(skip_serializing_if = "Option::is_none")]
     pub efficiency: Option<f64>,
     ///Type of the turbine.
@@ -9251,9 +9864,9 @@ pub struct HydroReservoir {
     pub initial_level: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub spillage_limits: Option<MinMax>,
-    ///Units: per level_data_type — USABLE_VOLUME: m3/s, TOTAL_VOLUME: m3/s, HEAD: m/s, ENERGY: MW .
+    ///Units: per level_data_type — USABLE_VOLUME: m3/s, TOTAL_VOLUME: m3/s, HEAD: m3/s, ENERGY: MW .
     pub inflow: f64,
-    ///Units: per level_data_type — USABLE_VOLUME: m3/s, TOTAL_VOLUME: m3/s, HEAD: m/s, ENERGY: MW .
+    ///Units: per level_data_type — USABLE_VOLUME: m3/s, TOTAL_VOLUME: m3/s, HEAD: m3/s, ENERGY: MW .
     pub outflow: f64,
     ///in psy5 a required param with an option to be nothing. Units: per level_data_type — USABLE_VOLUME: m3, TOTAL_VOLUME: m3, HEAD: m, ENERGY: MWh .
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -9673,7 +10286,7 @@ pub struct HydroPumpTurbine {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///ID of the bus that this component is connected to.
     pub bus: i64,
@@ -9684,10 +10297,12 @@ pub struct HydroPumpTurbine {
         deserialize_with = "tri_state_serde::deserialize"
     )]
     pub remote_regulated_bus: Option<Option<i64>>,
-    ///Initial active power set point of the turbine unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
-    pub active_power: f64,
-    ///Initial reactive power set point of the unit. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
-    pub reactive_power: f64,
+    ///Active power dispatch setpoint of the turbine unit. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub active_power_setpoint: Option<f64>,
+    ///Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub reactive_power_setpoint: Option<f64>,
     ///Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .
     pub rating: f64,
     pub active_power_limits: MinMax,
@@ -9715,11 +10330,11 @@ pub struct HydroPumpTurbine {
     pub time_at_status: Option<f64>,
     ///Operating cost of generation. or MarketBidCost; default PSY.HydroGenerationCost(nothing)
     pub operation_cost: HydroPumpTurbineOperationCost,
-    ///Initial active power set point of the pump unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    ///Active power dispatch setpoint of the pump unit. At a `REF` bus, or for a unit that shares the slack, the solve can change the delivered active power, which is an output. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub active_power_pump: Option<f64>,
+    pub active_power_pump_setpoint: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub efficiency: Option<TurbinePump>,
+    pub efficiency: Option<TurbinePumpEfficiency>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transition_time: Option<TurbinePump>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -9745,6 +10360,15 @@ pub struct HydroPumpTurbine {
         deserialize_with = "tri_state_serde::deserialize"
     )]
     pub dynamic_injector: Option<Option<i64>>,
+}
+///A pair of efficiencies, one for the turbine (generating) mode and one for the pump (charging) mode of a pumped hydro unit. Each is a fraction in (0, 1.0]: a zero efficiency is rejected.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct TurbinePumpEfficiency {
+    ///Constraint: maximum=1, exclusiveMinimum=0
+    pub turbine: f64,
+    ///Constraint: maximum=1, exclusiveMinimum=0
+    pub pump: f64,
 }
 ///A pair of values, one for the turbine (generating) mode and one for the pump (charging) mode of a pumped hydro unit.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -10307,6 +10931,24 @@ impl AsRef<str> for CommitmentModes {
         self.as_str()
     }
 }
+///Attribute to represent hydro power plants. Shared penstocks between units are recorded as PlantAssociation rows with role='penstock'. Unit groups are recorded in the unit_group_map property instead, because their order carries meaning that association rows cannot.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct HydroPowerPlant {
+    pub id: i64,
+    ///Name of the hydro power plant
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unit_group_map: Option<HydroPowerPlantUnitGroupMap>,
+}
+///Unit groups of a hydro power plant. A unit group is a set of identical units that share their reservoirs. Keys are group numbers and values are unit ids. The array order is the commitment priority, used only when the formulation enforces a commitment order.
+#[derive(Debug, Clone, Deserialize, Serialize, Default, PartialEq)]
+pub struct HydroPowerPlantUnitGroupMap {
+    /// Additional properties matching the spec's
+    /// `additionalProperties` value schema.
+    #[serde(flatten)]
+    pub additional_properties: std::collections::BTreeMap<String, Vec<i64>>,
+}
 /**A hydropower generator without a reservoir, suitable for modeling run-of-river hydropower.
 
 For hydro generators with an upper reservoir, see `HydroReservoir`.*/
@@ -10317,7 +10959,7 @@ pub struct HydroDispatch {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///ID of the bus that this component is connected to.
     pub bus: i64,
@@ -10328,10 +10970,12 @@ pub struct HydroDispatch {
         deserialize_with = "tri_state_serde::deserialize"
     )]
     pub remote_regulated_bus: Option<Option<i64>>,
-    ///Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
-    pub active_power: f64,
-    ///Initial reactive power set point of the unit. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
-    pub reactive_power: f64,
+    ///Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub active_power_setpoint: Option<f64>,
+    ///Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub reactive_power_setpoint: Option<f64>,
     ///Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .
     pub rating: f64,
     pub prime_mover_type: PrimeMovers,
@@ -10359,6 +11003,39 @@ pub struct HydroDispatch {
         deserialize_with = "tri_state_serde::deserialize"
     )]
     pub dynamic_injector: Option<Option<i64>>,
+}
+///The running on/off lifecycle of an in-service committable unit, mutually exclusive. OFFLINE: shut down and not synchronized. ONLINE: synchronized and able to produce. STARTUP: in its start-up sequence. SHUTDOWN: in its shut-down sequence. Availability is not one of these values: a unit on outage is `available = false`; an OFFLINE unit with `available = true` is in service and eligible for re-commitment and off-line ancillary services.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
+pub enum OperationalStates {
+    #[default]
+    #[serde(rename = "OFFLINE")]
+    Offline,
+    #[serde(rename = "ONLINE")]
+    Online,
+    #[serde(rename = "STARTUP")]
+    Startup,
+    #[serde(rename = "SHUTDOWN")]
+    Shutdown,
+}
+impl OperationalStates {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Offline => "OFFLINE",
+            Self::Online => "ONLINE",
+            Self::Startup => "STARTUP",
+            Self::Shutdown => "SHUTDOWN",
+        }
+    }
+}
+impl ::std::fmt::Display for OperationalStates {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+impl AsRef<str> for OperationalStates {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
 }
 ///Operating cost of generation. or MarketBidCost; default PSY.HydroGenerationCost(nothing)
 #[derive(Debug, Clone, PartialEq)]
@@ -10848,71 +11525,20 @@ impl<'de> serde::Deserialize<'de> for HydroDispatchOperationCost {
         }
     }
 }
-///A hybrid system co-locating a thermal unit, electric load, storage, and/or renewable unit behind a single grid interconnection.
+///Attribute to represent a hybrid power plant: thermal units, loads, storage, and renewable units behind one grid interconnection. The plant has exactly one point of common coupling (PCC), at `bus`. Each member unit is recorded as a PlantAssociation row with group_index = 1. The interconnection fields describe the plant's connection to the grid at `bus`.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
-pub struct HybridSystem {
-    ///Unique integer identifier for this component.
+pub struct HybridPowerPlant {
     pub id: i64,
-    ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
+    ///Name of the hybrid power plant
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
-    pub available: bool,
-    pub status: OperationalStates,
-    ///ID of the bus that this component is connected to.
+    ///ID of the bus at the point of interconnection of the plant with the grid. The interconnection fields apply at this bus.
     pub bus: i64,
-    ///ID of the bus whose voltage this device regulates, to the `voltage_setpoint` of that bus, while the device regulates voltage; null regulates the bus this device is connected to. A value equal to `bus` is invalid.
-    #[serde(
-        skip_serializing_if = "Option::is_none",
-        default,
-        deserialize_with = "tri_state_serde::deserialize"
-    )]
-    pub remote_regulated_bus: Option<Option<i64>>,
-    ///Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
-    pub active_power: f64,
-    ///Initial reactive power set point of the unit. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
-    pub reactive_power: f64,
-    ///Base power of the unit for per unitization, which is commonly the same as `interconnection_rating`. Units: MVA.
-    pub base_power: f64,
-    pub power_units: UnitSystem,
-    pub operation_cost: MarketBidCost,
-    ///ID of a thermal generator with supertype `ThermalGen`, if any.
-    #[serde(
-        skip_serializing_if = "Option::is_none",
-        default,
-        deserialize_with = "tri_state_serde::deserialize"
-    )]
-    pub thermal_unit: Option<Option<i64>>,
-    ///ID of a load with supertype `ElectricLoad`, if any.
-    #[serde(
-        skip_serializing_if = "Option::is_none",
-        default,
-        deserialize_with = "tri_state_serde::deserialize"
-    )]
-    pub electric_load: Option<Option<i64>>,
-    ///ID of an energy storage system with supertype `Storage`, if any.
-    #[serde(
-        skip_serializing_if = "Option::is_none",
-        default,
-        deserialize_with = "tri_state_serde::deserialize"
-    )]
-    pub storage: Option<Option<i64>>,
-    ///ID of a renewable generator with supertype `RenewableGen`, if any.
-    #[serde(
-        skip_serializing_if = "Option::is_none",
-        default,
-        deserialize_with = "tri_state_serde::deserialize"
-    )]
-    pub renewable_unit: Option<Option<i64>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub interconnection_impedance: Option<ComplexNumber>,
-    ///Maximum rating of the hybrid system's interconnection with the transmission network. Set to `null` if not applicable. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .
-    #[serde(
-        skip_serializing_if = "Option::is_none",
-        default,
-        deserialize_with = "tri_state_serde::deserialize"
-    )]
-    pub interconnection_rating: Option<Option<f64>>,
+    pub operation_cost: Option<MarketBidCost>,
+    ///Maximum rating of the plant's interconnection with the transmission network at `bus`. Omit if not applicable. Units: MVA.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub interconnection_rating: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub input_active_power_limits: Option<MinMax>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -10921,46 +11547,6 @@ pub struct HybridSystem {
     pub reactive_power_limits: Option<MinMax>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub interconnection_efficiency: Option<InOut>,
-    ///ID of the corresponding dynamic injection device, if any.
-    #[serde(
-        skip_serializing_if = "Option::is_none",
-        default,
-        deserialize_with = "tri_state_serde::deserialize"
-    )]
-    pub dynamic_injector: Option<Option<i64>>,
-}
-///The running on/off lifecycle of an in-service committable unit, mutually exclusive. OFFLINE: shut down and not synchronized. ONLINE: synchronized and able to produce. STARTUP: in its start-up sequence. SHUTDOWN: in its shut-down sequence. Availability is not one of these values: a unit on outage is `available = false`; an OFFLINE unit with `available = true` is in service and eligible for re-commitment and off-line ancillary services.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
-pub enum OperationalStates {
-    #[default]
-    #[serde(rename = "OFFLINE")]
-    Offline,
-    #[serde(rename = "ONLINE")]
-    Online,
-    #[serde(rename = "STARTUP")]
-    Startup,
-    #[serde(rename = "SHUTDOWN")]
-    Shutdown,
-}
-impl OperationalStates {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            Self::Offline => "OFFLINE",
-            Self::Online => "ONLINE",
-            Self::Startup => "STARTUP",
-            Self::Shutdown => "SHUTDOWN",
-        }
-    }
-}
-impl ::std::fmt::Display for OperationalStates {
-    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
-impl AsRef<str> for OperationalStates {
-    fn as_ref(&self) -> &str {
-        self.as_str()
-    }
 }
 ///A reserve product met by a group of individual reserves. The group requirement is additional to each member's own requirement, and a device contributing to a member reserve also counts toward the group. Membership is carried by `ServiceAssociation` rows, not by a field here.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -10970,7 +11556,7 @@ pub struct GroupReserve {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///The value of required reserves. Units: MW.
     pub requirement: f64,
@@ -11658,12 +12244,8 @@ pub struct GenericArcImpedance {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
-    ///Initial condition of active power flow on the line. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
-    pub active_power_flow: f64,
-    ///Initial condition of reactive power flow on the line. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
-    pub reactive_power_flow: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub operational_flow_limit: Option<OperationalFlowLimit>,
     ///An `Arc` defining this line `from` a bus `to` another bus.
@@ -11785,7 +12367,7 @@ pub struct FixedAdmittance {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///ID of the bus that this component is connected to.
     pub bus: i64,
@@ -11849,7 +12431,7 @@ pub struct FACTSControlDevice {
     pub name: String,
     ///Unique integer identifier for this component.
     pub id: i64,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///ID of the sending end bus.
     pub bus: i64,
@@ -11857,8 +12439,6 @@ pub struct FACTSControlDevice {
     pub control_mode: Option<FACTSControlDeviceControlMode>,
     ///Maximum shunt current at the sending end bus; entered at unity voltage. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .
     pub max_shunt_current: f64,
-    ///Total reactive power required to hold voltage at sending bus, as a fraction in the range 0-1. Units: 1.
-    pub reactive_power_required: f64,
     ///Independent maximum reactive power ceiling; the device reactive limit is min(the current/susceptance law on max_shunt_current, this value). Non-binding at the 9999.0 default. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_reactive_power: Option<f64>,
@@ -11950,13 +12530,13 @@ pub struct ExponentialLoad {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///ID of the bus that this component is connected to.
     pub bus: i64,
-    ///Active power coefficient, P0. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    ///Active power coefficient P0, the active power demand at 1 pu voltage. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
     pub active_power: f64,
-    ///Reactive power coefficient, Q0. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    ///Reactive power coefficient Q0, the reactive power demand at 1 pu voltage. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
     pub reactive_power: f64,
     ///Exponent relating voltage dependency for active power. 0 = constant power only, 1 = constant current only, and 2 = constant impedance only.
     pub alpha: f64,
@@ -11979,7 +12559,7 @@ pub struct ExponentialLoad {
     )]
     pub dynamic_injector: Option<Option<i64>>,
 }
-///WECC classification of how a load tracks voltage and frequency variation, used in dynamic studies to decide how it is modeled during a disturbance. `CONFORMING` responds predictably and follows standard load modeling practice; `NON_CONFORMING` does not, as with a constant power load or one behind a complex control system; `UNDEFINED` leaves the classification unstated.
+///WECC classification of how a load tracks voltage and frequency variation. `CONFORMING` responds predictably and follows standard load modeling practice; `NON_CONFORMING` does not, as with a constant power load or one behind a complex control system; `UNDEFINED` leaves the classification unstated.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
 pub enum LoadConformity {
     #[default]
@@ -12019,7 +12599,7 @@ pub struct EnergyReservoirStorage {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///ID of the bus that this component is connected to.
     pub bus: i64,
@@ -12041,13 +12621,15 @@ pub struct EnergyReservoirStorage {
     pub initial_storage_capacity_level: f64,
     ///Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .
     pub rating: f64,
-    ///Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
-    pub active_power: f64,
+    ///Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub active_power_setpoint: Option<f64>,
     pub input_active_power_limits: MinMax,
     pub output_active_power_limits: MinMax,
     pub efficiency: InOut,
-    ///Initial reactive power set point of the unit. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
-    pub reactive_power: f64,
+    ///Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub reactive_power_setpoint: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reactive_power_limits: Option<MinMax>,
     ///Base power of the unit for per unitization. Units: MVA.
@@ -13886,12 +14468,8 @@ pub struct DiscreteControlledACBranch {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
-    ///Initial condition of active power flow on the line. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
-    pub active_power_flow: f64,
-    ///Initial condition of reactive power flow on the line. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
-    pub reactive_power_flow: f64,
     ///An `Arc` defining this line `from` a bus `to` another bus.
     pub arc: i64,
     ///System base power for per-unitization of this component's per-unit fields, recorded per component in lieu of a system-level table. Units: MVA.
@@ -14160,7 +14738,7 @@ pub struct Deterministic {
     ///Constraint: minimum=0
     pub count: i64,
 }
-///User-defined key/value tags forming part of a series' identity. A map, matching the backing store's feature-map type (a BTreeMap whose sort order is load-bearing, because the hash of the feature map keys the catalog's uniqueness index). The excluded property names each already name a field of a time series or of the tuple that addresses one: consumers routinely spread a feature map into keyword arguments, where a feature called `name` or `resolution` would shadow the real field and silently change what a query means. The comparison is exact and case-sensitive — `resolution` is reserved, `Resolution` is not.
+///User-defined key/value tags forming part of a series' identity. A map, matching the backing store's feature-map type (a BTreeMap whose sort order is load-bearing, because the hash of the feature map keys the catalog's uniqueness index). The excluded property names each already name a field of a time series or of the tuple that addresses one: consumers routinely spread a feature map into keyword arguments, where a feature called `name` or `resolution` would shadow the real field and silently change what a query means. The comparison is exact and case-sensitive — `resolution` is reserved, `Resolution` is not. Numeric feature values use their JSON token spelling to distinguish int from float: integers have neither a fractional part nor an exponent, while floats have a fractional part or an exponent. Tools must preserve this spelling and must not reformat or canonicalize feature values.
 #[derive(Debug, Clone, Deserialize, Serialize, Default, PartialEq)]
 pub struct TimeSeriesFeatures {
     /// Additional properties matching the spec's
@@ -14168,7 +14746,7 @@ pub struct TimeSeriesFeatures {
     #[serde(flatten)]
     pub additional_properties: std::collections::BTreeMap<String, TimeSeriesFeatureValue>,
 }
-///One feature value. Four kinds, matching the backing store's feature-value type: int, float, bool, str. `anyOf` rather than `oneOf` is required, not stylistic: JSON Schema's `integer` is a subset of `number`, so an integer instance matches both branches and `oneOf` — which demands exactly one match — would reject every integer feature. A float feature is compared and hashed by its bit pattern rather than by IEEE comparison, so 0.0 and -0.0 are two different series; NaN and negative zero are rejected on write because the catalog cannot store either faithfully.
+///One feature value. Four kinds, matching the backing store's feature-value type: int, float, bool, str. An int feature is written as a JSON number without a fractional part or exponent (for example, 2030). A float feature is written with a fractional part or exponent (for example, 2030.0 or 2.03e3). The spelling of numeric feature tokens is part of the wire contract and must be preserved by tools: feature values must not be reformatted or canonicalized. `anyOf` rather than `oneOf` is required, not stylistic: JSON Schema's `integer` is a subset of `number`, so an integer instance matches both branches and `oneOf` — which demands exactly one match — would reject every integer feature. A float feature is compared and hashed by its bit pattern rather than by IEEE comparison, so 0.0 and -0.0 are two different series; NaN and negative zero are rejected on write because the catalog cannot store either faithfully.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(untagged)]
 pub enum TimeSeriesFeatureValue {
@@ -14277,7 +14855,7 @@ pub struct DemandSideTechnology {
     ///Location where the component applies. Can be a zone or node.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub region: Option<Vec<i64>>,
-    ///Corresponding type to be used in PCM modeling.
+    ///Name of the operations component type that corresponds to this technology.
     pub power_systems_type: String,
     ///MWh of electricity per unit of output. Ex: MWh per ton of hydrogen for electrolyzers. Units: 1.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -14318,7 +14896,7 @@ pub struct DemandRequirement {
     ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub available: Option<bool>,
-    ///Corresponding type to be used in PCM modeling.
+    ///Name of the operations component type that corresponds to this technology.
     pub power_systems_type: String,
     ///Indicator of how the demand requirement should conform to the load profile of existing technologies in the system. Should only be used for new demand requirements.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -14403,7 +14981,7 @@ pub struct DCBus {
     ///ID of the area containing the DC bus.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub area: Option<i64>,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///The base voltage. in psy5 a required param with an option to be nothing. Units: kV.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -14413,21 +14991,60 @@ pub struct DCBus {
     ///ID of the load zone containing the DC bus.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub load_zone: Option<i64>,
-    ///Voltage as a multiple of `base_voltage`. in psy5 a required param with an option to be nothing. Units: pu.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub magnitude: Option<f64>,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
     ///A unique bus identification number (positive integer).
     pub number: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub voltage_limits: Option<MinMax>,
+    ///DC voltage target for this bus: the voltage that the devices regulating this bus hold. `null` when no device regulates the DC voltage of this bus. The solved DC voltage is an output, not a field of this record. Units: kV.
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "tri_state_serde::deserialize"
+    )]
+    pub voltage_setpoint: Option<Option<f64>>,
 }
 ///Losses of a device as a function of the current through it (a converter's DC current), together with the basis the curve is expressed in. `power_units` governs both axes: the y values are power and the x values current, each per-unit on the component's base (current's base being base power over base voltage) or natural. Units: x-axis per power_units — NATURAL_UNITS: kA, COMPONENT_BASE: pu ; y-axis per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct CurrentLossCurve {
     pub power_units: UnitSystem,
+    pub value_curve: LossValueCurve,
+}
+///Attribute to represent combined cycle generation when each unit represents a specific configuration and aggregate heat rate. Operation exclusion groups (only units in the same group can operate simultaneously) are recorded as PlantAssociation rows with role='exclusion'.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct CombinedCycleFractional {
+    pub id: i64,
+    ///Name of the combined cycle fractional plant
+    pub name: String,
+    pub configuration: CombinedCycleConfiguration,
+}
+///Attribute to represent combined cycle generation by block configuration that shares heat recovery conversions. CT and CA unit assignments to HRSGs are recorded as CombinedCycleAssociation rows.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct CombinedCycleBlock {
+    pub id: i64,
+    ///Name of the combined cycle block
+    pub name: String,
+    pub configuration: CombinedCycleConfiguration,
+    ///Factor for heat recovery to steam conversion
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub heat_recovery_to_steam_factor: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hrsg_heat_loss: Option<HeatLossCurve>,
+    ///Duct firing of the block's steam turbines, at most one entry per steam turbine (CA) unit. Empty means no duct firing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub duct_firing: Option<Vec<DuctFiring>>,
+}
+///Heat a device loses as a function of its power output; the heat counterpart of `LossCurve`. Units: x-axis per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu ; y-axis energy_input_units per hour .
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct HeatLossCurve {
+    pub power_units: UnitSystem,
+    ///Unit of the lost heat.
+    pub energy_input_units: String,
     pub value_curve: LossValueCurve,
 }
 ///The shape of a loss curve, selected by `curve_type`. `INPUT_OUTPUT` gives the total loss at each flow level -- a constant loss plus a proportional loss rate, in MW of loss per MW of flow. `INCREMENTAL` gives the marginal loss rate instead, the form a piecewise model uses to give different proportional losses on different flow segments. Individual loss fields accept narrower sets of shapes than this union admits; the consuming data layer enforces that, not this schema.
@@ -14605,26 +15222,14 @@ impl<'de> serde::Deserialize<'de> for LossValueCurve {
         }
     }
 }
-///Attribute to represent combined cycle generation when each unit represents a specific configuration and aggregate heat rate. Operation exclusion groups (only units in the same group can operate simultaneously) are recorded as PlantAssociation rows with role='exclusion'.
+///Duct firing of one steam turbine of a combined cycle block: the extra output the turbine makes from fuel burned in the duct burners of the HRSGs that feed it, and that fuel's cost.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
-pub struct CombinedCycleFractional {
-    pub id: i64,
-    ///Name of the combined cycle fractional plant
-    pub name: String,
-    pub configuration: CombinedCycleConfiguration,
-}
-///Attribute to represent combined cycle generation by block configuration that shares heat recovery conversions. CT and CA unit assignments to HRSGs are recorded as CombinedCycleAssociation rows.
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
-#[serde(deny_unknown_fields)]
-pub struct CombinedCycleBlock {
-    pub id: i64,
-    ///Name of the combined cycle block
-    pub name: String,
-    pub configuration: CombinedCycleConfiguration,
-    ///Factor for heat recovery to steam conversion
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub heat_recovery_to_steam_factor: Option<f64>,
+pub struct DuctFiring {
+    ///ID of the steam turbine (CA) unit of the block this duct firing belongs to.
+    pub unit_id: i64,
+    pub active_power_limits: MinMax,
+    pub energy_input_curve: EnergyInputCurve,
 }
 ///Shaft and turbine arrangement of a combined cycle plant: a single shaft carrying one combustion and one steam turbine, separate shafts for the two, two or three combustion turbines feeding one steam turbine, or `Other` for any arrangement outside these.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
@@ -14662,7 +15267,7 @@ impl AsRef<str> for CombinedCycleConfiguration {
         self.as_str()
     }
 }
-///Association between a CombinedCycleBlock plant and a CT or CA unit, identifying which HRSG the unit feeds into or receives from. Supports n-to-m relationships: a single CT or CA can participate in multiple HRSGs by appearing in multiple rows.
+///Association between a CombinedCycleBlock plant and a CT or CA unit, identifying which HRSG the unit feeds into or receives from. Each CT feeds a single HRSG, so it appears in one row per plant. A CA can receive from several HRSGs by appearing in several rows.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct CombinedCycleAssociation {
@@ -14713,7 +15318,7 @@ pub struct ColocatedSupplyStorageTechnology {
     ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub available: Option<bool>,
-    ///Corresponding type to be used in PCM modeling.
+    ///Name of the operations component type that corresponds to this technology.
     pub power_systems_type: String,
     ///Location where the component applies. Can be a zone or node.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -14732,11 +15337,11 @@ pub struct ColocatedSupplyStorageTechnology {
     ///Ratio of generation capacity to grid connection capacity. Units: 1.
     pub inverter_supply_ratio: f64,
 }
-///Variable production cost of a device, selected by `variable_cost_type` between a curve denominated directly in currency (`COST`) and one denominated in fuel with a separate fuel price (`FUEL`).
+///Variable production cost of a device, selected by `variable_cost_type` between a curve denominated directly in currency (`COST`) and one denominated in energy input (fuel or heat) with a separate price (`ENERGY_INPUT`).
 #[derive(Debug, Clone, PartialEq)]
 pub enum ProductionVariableCostCurve {
     CostCurve(CostCurve),
-    FuelCurve(FuelCurve),
+    EnergyInputCurve(EnergyInputCurve),
 }
 impl serde::Serialize for ProductionVariableCostCurve {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
@@ -14778,22 +15383,23 @@ impl serde::Serialize for ProductionVariableCostCurve {
                 }
                 value.serialize(serializer)
             }
-            Self::FuelCurve(payload) => {
+            Self::EnergyInputCurve(payload) => {
                 let mut value = serde_json::to_value(payload).map_err(serde::ser::Error::custom)?;
                 let object = value.as_object_mut().ok_or_else(|| {
                     serde::ser::Error::custom(concat!(
                         "discriminated union variant `",
-                        stringify!(FuelCurve),
+                        stringify!(EnergyInputCurve),
                         "` did not serialize as an object",
                     ))
                 })?;
                 match object.get("variable_cost_type") {
-                    Some(serde_json::Value::String(tag)) if matches!(tag.as_str(), "FUEL") => {}
+                    Some(serde_json::Value::String(tag))
+                        if matches!(tag.as_str(), "ENERGY_INPUT") => {}
                     Some(serde_json::Value::String(tag)) => {
                         return Err(serde::ser::Error::custom(format!(
                             "discriminator `{}` value `{tag}` is not valid for variant `{}`",
                             "variable_cost_type",
-                            stringify!(FuelCurve),
+                            stringify!(EnergyInputCurve),
                         )));
                     }
                     Some(_) => {
@@ -14806,7 +15412,7 @@ impl serde::Serialize for ProductionVariableCostCurve {
                     None => {
                         object.insert(
                             "variable_cost_type".to_string(),
-                            serde_json::Value::String("FUEL".to_string()),
+                            serde_json::Value::String("ENERGY_INPUT".to_string()),
                         );
                     }
                 }
@@ -14840,30 +15446,34 @@ impl<'de> serde::Deserialize<'de> for ProductionVariableCostCurve {
                         Err(error) => error,
                     };
                     let mut structural_match: Option<(Self, &'static str)> = None;
-                    if let Ok(payload) = serde_json::from_value::<FuelCurve>(value.clone()) {
+                    if let Ok(payload) = serde_json::from_value::<EnergyInputCurve>(value.clone()) {
                         if let Some((_, first_name)) = &structural_match {
                             return Err(
                                     serde::de::Error::custom(
                                         format!(
                                             "discriminator `{}` value `{}` did not fit its mapped branch and structurally matched both `{}` and `{}`",
                                             "variable_cost_type", "COST", first_name,
-                                            stringify!(FuelCurve),
+                                            stringify!(EnergyInputCurve),
                                         ),
                                     ),
                                 );
                         }
-                        structural_match = Some((Self::FuelCurve(payload), stringify!(FuelCurve)));
+                        structural_match = Some((
+                            Self::EnergyInputCurve(payload),
+                            stringify!(EnergyInputCurve),
+                        ));
                     }
                     match structural_match {
                         Some((payload, _)) => Ok(payload),
                         None => Err(serde::de::Error::custom(primary_error)),
                     }
                 }
-                "FUEL" => {
-                    let primary_error = match serde_json::from_value::<FuelCurve>(value.clone()) {
-                        Ok(payload) => return Ok(Self::FuelCurve(payload)),
-                        Err(error) => error,
-                    };
+                "ENERGY_INPUT" => {
+                    let primary_error =
+                        match serde_json::from_value::<EnergyInputCurve>(value.clone()) {
+                            Ok(payload) => return Ok(Self::EnergyInputCurve(payload)),
+                            Err(error) => error,
+                        };
                     let mut structural_match: Option<(Self, &'static str)> = None;
                     if let Ok(payload) = serde_json::from_value::<CostCurve>(value.clone()) {
                         if let Some((_, first_name)) = &structural_match {
@@ -14871,7 +15481,7 @@ impl<'de> serde::Deserialize<'de> for ProductionVariableCostCurve {
                                     serde::de::Error::custom(
                                         format!(
                                             "discriminator `{}` value `{}` did not fit its mapped branch and structurally matched both `{}` and `{}`",
-                                            "variable_cost_type", "FUEL", first_name,
+                                            "variable_cost_type", "ENERGY_INPUT", first_name,
                                             stringify!(CostCurve),
                                         ),
                                     ),
@@ -14897,82 +15507,89 @@ impl<'de> serde::Deserialize<'de> for ProductionVariableCostCurve {
         }
     }
 }
-///Variable operation cost of a device expressed in fuel consumed, in the fuel quantity `fuel_units` names, together with the price that converts fuel to currency. Wraps a `ValueCurve` in input-output, incremental, or average-rate form, whose y axis is fuel per hour; exactly one of `fuel_cost` and `fuel_cost_time_series` supplies the price.
+///Variable operation cost of a device in the energy it takes in, with the price of that energy. Units: x-axis per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu ; y-axis energy_input_units per hour .
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
-pub struct FuelCurve {
-    ///Fixed fuel cost in USD per one `fuel_units` of fuel, or null when fuel_cost_time_series names a time-varying one. Exactly one of the two is set; producers and consumers enforce it.
-    #[serde(
-        skip_serializing_if = "Option::is_none",
-        default,
-        deserialize_with = "tri_state_serde::deserialize"
-    )]
-    pub fuel_cost: Option<Option<f64>>,
-    ///Store-minted id of the fuel-cost time series association, or null when fuel_cost carries a fixed value. Exactly one of the two is set.
-    #[serde(
-        skip_serializing_if = "Option::is_none",
-        default,
-        deserialize_with = "tri_state_serde::deserialize"
-    )]
-    pub fuel_cost_time_series: Option<Option<i64>>,
-    pub fuel_units: FuelUnit,
+pub struct EnergyInputCurve {
+    ///Price of the energy input. Units: per energy_input_cost_units .
+    pub energy_input_cost: EnergyInputCurveEnergyInputCost,
+    ///Unit of `energy_input_cost`, per a unit of the same quantity as `energy_input_units`, such as USD/GJ for an input in MMBtu.
+    pub energy_input_cost_units: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub energy_input_type: Option<EnergyInputType>,
+    ///Unit of the energy input: heat content or fuel volume.
+    pub energy_input_units: String,
     pub power_units: UnitSystem,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub startup_fuel_offtake: Option<InputOutputCurve>,
+    pub startup_energy_input_offtake: Option<InputOutputCurve>,
     pub value_curve: ValueCurve,
-    #[serde(default = "defaults::FuelCurve_variable_cost_type")]
-    pub variable_cost_type: FuelCurveVariableCostType,
+    #[serde(default = "defaults::EnergyInputCurve_variable_cost_type")]
+    pub variable_cost_type: EnergyInputCurveVariableCostType,
     pub vom_cost: InputOutputCurve,
 }
-///Fuel quantity a `FuelCurve` is expressed in: `MMBTU` (million British thermal units) or `GJ` (gigajoules) of heat content.
+///Reference to a stored time series of a scalar value.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ScalarTimeSeriesReference {
+    ///Store-minted id of the time series association whose values supply this value over time. Resolved against the accompanying time series store on read; minted by that store and meaningful only against it, never assigned by a document producer.
+    pub association_id: i64,
+}
+///What an `EnergyInputCurve` takes in: `FUEL` the device burns, or `HEAT` it receives from outside, such as a steam turbine fed by a heat recovery steam generator.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
-pub enum FuelUnit {
-    #[default]
-    #[serde(rename = "MMBTU")]
-    Mmbtu,
-    #[serde(rename = "GJ")]
-    Gj,
-}
-impl FuelUnit {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            Self::Mmbtu => "MMBTU",
-            Self::Gj => "GJ",
-        }
-    }
-}
-impl ::std::fmt::Display for FuelUnit {
-    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
-impl AsRef<str> for FuelUnit {
-    fn as_ref(&self) -> &str {
-        self.as_str()
-    }
-}
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
-pub enum FuelCurveVariableCostType {
+pub enum EnergyInputType {
     #[default]
     #[serde(rename = "FUEL")]
     Fuel,
+    #[serde(rename = "HEAT")]
+    Heat,
 }
-impl FuelCurveVariableCostType {
+impl EnergyInputType {
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::Fuel => "FUEL",
+            Self::Heat => "HEAT",
         }
     }
 }
-impl ::std::fmt::Display for FuelCurveVariableCostType {
+impl ::std::fmt::Display for EnergyInputType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         f.write_str(self.as_str())
     }
 }
-impl AsRef<str> for FuelCurveVariableCostType {
+impl AsRef<str> for EnergyInputType {
     fn as_ref(&self) -> &str {
         self.as_str()
     }
+}
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Default)]
+pub enum EnergyInputCurveVariableCostType {
+    #[default]
+    #[serde(rename = "ENERGY_INPUT")]
+    EnergyInput,
+}
+impl EnergyInputCurveVariableCostType {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::EnergyInput => "ENERGY_INPUT",
+        }
+    }
+}
+impl ::std::fmt::Display for EnergyInputCurveVariableCostType {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+impl AsRef<str> for EnergyInputCurveVariableCostType {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
+///Price of the energy input. Units: per energy_input_cost_units .
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(untagged)]
+pub enum EnergyInputCurveEnergyInputCost {
+    Number(f64),
+    ScalarTimeSeriesReference(ScalarTimeSeriesReference),
 }
 ///Variable operation cost of a device expressed directly in currency. Wraps a `ValueCurve` that may be in input-output, incremental, or average-rate form, with `power_units` declaring the basis of the x axis and `vom_cost` adding a proportional variable operation and maintenance term. Units: x-axis per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu ; y-axis USD/h .
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -15145,10 +15762,10 @@ pub struct AreaInterchange {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
-    ///Initial condition of active power flow on the line. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
-    pub active_power_flow: f64,
+    ///Scheduled active power transfer from `from_area` to `to_area`. It is a schedule, not a solved flow. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    pub scheduled_transfer: f64,
     ///Area from which the power is extracted.
     pub from_area: i64,
     ///Area to which the power is injected.
@@ -15236,7 +15853,7 @@ pub struct AggregateTransportTechnology {
     pub name: String,
     ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
-    ///Corresponding type to be used in PCM modeling.
+    ///Name of the operations component type that corresponds to this technology.
     pub power_systems_type: String,
     ///Start region for transport technology.
     pub start_region: i64,
@@ -15249,7 +15866,7 @@ pub struct AggregateTransportTechnology {
     ///Transmission loss for each transport technology. Units: 1.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub line_loss: Option<f64>,
-    ///Used for integer investment decisions. Represents the rating capacity of individual new lines. Units: MW.
+    ///Represents the rating capacity of individual new lines. Units: MW.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unit_size: Option<f64>,
     pub financial_data: TechnologyFinancialData,
@@ -15285,7 +15902,7 @@ pub struct CapitalCost {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub interconnection_cost: Option<f64>,
 }
-///A cost or fuel curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.
+///A cost or energy input curve: function data plus a declaration of how to read its y axis. `INPUT_OUTPUT` reads y as the total `f(x)`, `INCREMENTAL` as the marginal rate `f'(x)`, and `AVERAGE_RATE` as the average `f(x)/x`; the three can express the same underlying function and are inter-convertible given `initial_input`. The `TIME_SERIES_*` variants are the time-varying equivalents. Which form to use follows the data source: bid stacks are incremental, total cost tables input-output, efficiency tables average rate.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ValueCurve {
     InputOutputCurve(InputOutputCurve),
@@ -17913,7 +18530,7 @@ impl AsRef<str> for TimeSeriesLinearFunctionDataFunctionType {
         self.as_str()
     }
 }
-///A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, fuel per hour against MW in a fuel curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.
+///A curve whose y values are the total input `f(x)` at production level `x` — currency per hour against MW in a cost curve, energy input per hour against MW in an energy input curve. The y axis is an absolute quantity, not a rate; use `IncrementalCurve` for marginal-rate data.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct InputOutputCurve {
@@ -18910,7 +19527,7 @@ pub struct AggregateDistributedGenerationA {
     pub vpr: f64,
     #[serde(rename = "Iq_lim")]
     pub iq_lim: MinMax,
-    ///User defined voltage reference. If 0, `PowerSimulationsDynamics.jl` initializes to initial terminal voltage
+    ///User-defined voltage reference. If 0, the reference is the initial terminal voltage.
     #[serde(rename = "V_ref", skip_serializing_if = "Option::is_none")]
     pub v_ref: Option<f64>,
     ///Reference power factor
@@ -19085,17 +19702,11 @@ pub struct ACBus {
     pub number: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations. This field should not be confused with the ISOLATED enum value.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). This field should not be confused with the ISOLATED enum value.
     pub available: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bustype: Option<ACBusType>,
-    ///Solved voltage angle from the last power flow, or the start value for the next solve. Units: rad.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub angle: Option<f64>,
-    ///Solved voltage magnitude from the last power flow, or the start value for the next solve, as a multiple of `base_voltage`. This is a result, not a control target; the target is `voltage_setpoint`. Units: pu.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub magnitude: Option<f64>,
-    ///Scheduled voltage magnitude for this bus, as a multiple of `base_voltage`. It is the target of every device that regulates this bus, at the bus or from a remote terminal. The devices that regulate this bus hold it at this value unless a droop or a reactive power limit prevents it. `null` when no device regulates this bus. Units: pu.
+    ///Voltage magnitude target for this bus, as a multiple of `base_voltage`. It is the only voltage input of the bus. The devices that regulate this bus to a setpoint, at the bus or from a remote terminal, target this value. Switched shunts and transformers regulate within their own voltage bands and do not use this field. `null` when no device regulates this bus to a setpoint. The solved voltage magnitude and angle are outputs, not fields of this record. Units: pu.
     #[serde(
         skip_serializing_if = "Option::is_none",
         default,
@@ -19167,7 +19778,7 @@ pub struct AGC {
     pub id: i64,
     ///Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.
     pub name: String,
-    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.
+    ///Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).
     pub available: bool,
     ///Area frequency bias. Units: MW/Hz.
     pub bias: f64,
@@ -19920,14 +20531,6 @@ pub struct HybridOutputCurrentLimiter {
     ///Imaginary part of the virtual impedance
     pub lv: f64,
 }
-///Attribute to represent hydro power plants. Shared penstocks between units are recorded as PlantAssociation rows with role='penstock'.
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
-#[serde(deny_unknown_fields)]
-pub struct HydroPowerPlant {
-    pub id: i64,
-    ///Name of the hydro power plant
-    pub name: String,
-}
 ///IEEE stabilizing model PSS
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -20489,15 +21092,15 @@ pub struct PlannedOutage {
     )]
     pub identifier: Option<Option<String>>,
 }
-///Association between a power plant supplemental attribute and a generating unit, identifying the group the unit belongs to within the plant. Covers 1-to-n cases: ThermalPowerPlant shafts, HydroPowerPlant penstocks, RenewablePowerPlant PCCs, and CombinedCycleFractional exclusion groups. The semantics of group_index are determined by the parent plant's type.
+///Association between a power plant supplemental attribute and a member unit, identifying the group the unit belongs to within the plant. Covers 1-to-n cases: ThermalPowerPlant shafts, HydroPowerPlant penstocks, RenewablePowerPlant PCCs, CombinedCycleFractional exclusion groups, and HybridPowerPlant members, which share the plant's single PCC. The semantics of group_index are determined by the parent plant's type.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct PlantAssociation {
     ///ID of the parent plant supplemental attribute
     pub plant_id: i64,
-    ///ID of the generating unit (entity) participating in the plant
+    ///ID of the member unit (entity) of the plant: a generator, or for a HybridPowerPlant also a load or a storage unit
     pub entity_id: i64,
-    ///Group number within the plant (shaft, penstock, PCC, or exclusion group, depending on the parent plant's type)
+    ///Group number within the plant (shaft, penstock, PCC, or exclusion group, depending on the parent plant's type). Always 1 for a HybridPowerPlant member, because the plant has one PCC.
     pub group_index: i64,
 }
 ///Parameters of Priority-Based Current Controller Limiter. Regulates the magnitude of the inverter output current and prioritizes a specific angle for the resultant current signal
@@ -21310,9 +21913,9 @@ pub mod defaults {
         ::serde_json::from_str::<DeterministicTimeSeriesType>("\"Deterministic\"")
             .expect("schema default for Deterministic.time_series_type")
     }
-    pub fn FuelCurve_variable_cost_type() -> FuelCurveVariableCostType {
-        ::serde_json::from_str::<FuelCurveVariableCostType>("\"FUEL\"")
-            .expect("schema default for FuelCurve.variable_cost_type")
+    pub fn EnergyInputCurve_variable_cost_type() -> EnergyInputCurveVariableCostType {
+        ::serde_json::from_str::<EnergyInputCurveVariableCostType>("\"ENERGY_INPUT\"")
+            .expect("schema default for EnergyInputCurve.variable_cost_type")
     }
     pub fn CostCurve_variable_cost_type() -> CostCurveVariableCostType {
         ::serde_json::from_str::<CostCurveVariableCostType>("\"COST\"")
@@ -21410,7 +22013,7 @@ mod default_tests {
         let _ = defaults::ImportExportTimeSeriesCost_cost_type();
         let _ = defaults::DeterministicSingleTimeSeries_time_series_type();
         let _ = defaults::Deterministic_time_series_type();
-        let _ = defaults::FuelCurve_variable_cost_type();
+        let _ = defaults::EnergyInputCurve_variable_cost_type();
         let _ = defaults::CostCurve_variable_cost_type();
         let _ = defaults::TimeSeriesInputOutputCurve_curve_type();
         let _ = defaults::TimeSeriesIncrementalCurve_curve_type();

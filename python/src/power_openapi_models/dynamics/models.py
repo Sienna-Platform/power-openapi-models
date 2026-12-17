@@ -1889,7 +1889,7 @@ class HydroTurbineGov(BaseModel):
     Tw: float = Field(..., description="Water time constant. Units: s.")
     At: float = Field(..., description="Turbine gain")
     D_T: float = Field(..., description="Turbine damping")
-    q_nl: float = Field(..., description="No power flow")
+    q_nl: float = Field(..., description="No-load water flow.")
     P_ref: float | None = Field(None, description="Reference load set-point")
 
 
@@ -2405,7 +2405,7 @@ class AggregateDistributedGenerationA(BaseModel):
     Iq_lim: MinMax = Field(..., description="Reactive current injection limits (Iqll, Iqhl)")
     V_ref: float | None = Field(
         None,
-        description="User defined voltage reference. If 0, `PowerSimulationsDynamics.jl` initializes to initial terminal voltage",
+        description="User-defined voltage reference. If 0, the reference is the initial terminal voltage.",
     )
     Pfa_ref: float | None = Field(None, description="Reference power factor")
     frequency_ref: float | None = Field(

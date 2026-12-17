@@ -3,7 +3,7 @@
  * Do not edit manually.
  * PowerDynamicsOpenAPIModels
  * Power system dynamics models: DynamicInjection, DynamicGeneratorComponent, and DynamicInverterComponent
- * OpenAPI spec version: 0.5.0
+ * OpenAPI spec version: 0.6.0
  */
 import * as zod from "zod";
 
@@ -3140,7 +3140,7 @@ export const HydroTurbineGov = zod
     Tw: zod.number().describe("Water time constant. Units: s."),
     At: zod.number().describe("Turbine gain"),
     D_T: zod.number().describe("Turbine damping"),
-    q_nl: zod.number().describe("No power flow"),
+    q_nl: zod.number().describe("No-load water flow."),
     P_ref: zod.number().optional().describe("Reference load set-point"),
   })
   .describe("Hydro turbine-governor");
@@ -4017,7 +4017,7 @@ export const AggregateDistributedGenerationA = zod
       .number()
       .optional()
       .describe(
-        "User defined voltage reference. If 0, `PowerSimulationsDynamics.jl` initializes to initial terminal voltage",
+        "User-defined voltage reference. If 0, the reference is the initial terminal voltage.",
       ),
     Pfa_ref: zod.number().optional().describe("Reference power factor"),
     frequency_ref: zod

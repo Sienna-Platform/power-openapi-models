@@ -7,10 +7,12 @@ from power_openapi_models.core.models import (
     ComplexNumber,
     CostCurve,
     CurrentLossCurve,
+    EnergyInputCurve,
     EnergyUnitBasis,
     FromTo,
     FromToToFrom,
     FunctionData,
+    HeatLossCurve,
     HydroGenerationCost,
     HydroReservoirCost,
     ImpedanceUnitBasis,
@@ -34,10 +36,11 @@ from power_openapi_models.core.models import (
     ThermalFuels,
     ThermalGenerationCost,
     TurbinePump,
+    TurbinePumpEfficiency,
     UnitSystem,
     UpDown,
 )
-from pydantic import BaseModel, ConfigDict, Field, PositiveFloat, confloat
+from pydantic import BaseModel, ConfigDict, Field, PositiveFloat, RootModel, confloat, constr
 from enum import Enum
 
 
@@ -52,7 +55,7 @@ class AGC(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     bias: float = Field(..., description="Area frequency bias. Units: MW/Hz.")
     K_p: float = Field(..., description="PID Proportional Constant.")
@@ -74,11 +77,11 @@ class AreaInterchange(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
-    active_power_flow: float = Field(
+    scheduled_transfer: float = Field(
         ...,
-        description="Initial condition of active power flow on the line. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+        description="Scheduled active power transfer from `from_area` to `to_area`. It is a schedule, not a solved flow. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
     )
     from_area: int = Field(..., description="Area from which the power is extracted.")
     to_area: int = Field(..., description="Area to which the power is injected.")
@@ -146,6 +149,23 @@ class CombinedCycleConfiguration(Enum):
     Other = "Other"
 
 
+class DuctFiring(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    unit_id: int = Field(
+        ...,
+        description="ID of the steam turbine (CA) unit of the block this duct firing belongs to.",
+    )
+    active_power_limits: MinMax = Field(
+        ...,
+        description="Minimum and maximum extra output of the steam turbine from duct firing. Units: MW.",
+    )
+    energy_input_curve: EnergyInputCurve = Field(
+        ..., description="Duct fuel against the extra output, with the fuel price."
+    )
+
+
 class CombinedCycleFractional(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -182,15 +202,7 @@ class DiscreteControlledACBranch(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
-    )
-    active_power_flow: float = Field(
-        ...,
-        description="Initial condition of active power flow on the line. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-    )
-    reactive_power_flow: float = Field(
-        ...,
-        description="Initial condition of reactive power flow on the line. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     arc: int = Field(..., description="An `Arc` defining this line `from` a bus `to` another bus.")
     base_power: float = Field(
@@ -245,15 +257,7 @@ class SeriesCompensator(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
-    )
-    active_power_flow: float = Field(
-        ...,
-        description="Initial condition of active power flow through the compensator. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-    )
-    reactive_power_flow: float = Field(
-        ...,
-        description="Initial condition of reactive power flow through the compensator. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     arc: int = Field(..., description="An `Arc` defining this line `from` a bus `to` another bus.")
     r: float = Field(
@@ -309,7 +313,7 @@ class EnergyReservoirStorage(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     bus: int = Field(..., description="ID of the bus that this component is connected to.")
     remote_regulated_bus: int | None = Field(
@@ -342,9 +346,9 @@ class EnergyReservoirStorage(BaseModel):
         ...,
         description="Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
     )
-    active_power: float = Field(
+    active_power_setpoint: float | None = Field(
         ...,
-        description="Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+        description="Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
     )
     input_active_power_limits: MinMax = Field(
         ...,
@@ -358,9 +362,9 @@ class EnergyReservoirStorage(BaseModel):
         ...,
         description="Average efficiency [0, 1] `in` (charging/filling) and `out` (discharging/consuming) of the storage system.",
     )
-    reactive_power: float = Field(
+    reactive_power_setpoint: float | None = Field(
         ...,
-        description="Initial reactive power set point of the unit. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+        description="Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
     )
     reactive_power_limits: MinMax | None = Field(
         None,
@@ -434,7 +438,7 @@ class FixedAdmittance(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     bus: int = Field(..., description="ID of the bus that this component is connected to.")
     admittance_units: ShuntAdmittanceUnitBasis | None = Field(
@@ -487,15 +491,7 @@ class GenericArcImpedance(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
-    )
-    active_power_flow: float = Field(
-        ...,
-        description="Initial condition of active power flow on the line. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-    )
-    reactive_power_flow: float = Field(
-        ...,
-        description="Initial condition of reactive power flow on the line. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     operational_flow_limit: OperationalFlowLimit | None = Field(
         None,
@@ -543,6 +539,42 @@ class GeometricDistributionForcedOutage(BaseModel):
     )
 
 
+class HybridPowerPlant(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    id: int
+    name: str = Field(..., description="Name of the hybrid power plant")
+    bus: int = Field(
+        ...,
+        description="ID of the bus at the point of interconnection of the plant with the grid. The interconnection fields apply at this bus.",
+    )
+    operation_cost: MarketBidCost | None = Field(
+        None,
+        description="`MarketBidCost` of the plant when it bids as one resource at `bus`, for example a behind-the-meter plant in a market. Omit when each member unit bids on its own. A model that uses this cost decides how it relates to the member units' costs.",
+    )
+    interconnection_rating: float | None = Field(
+        None,
+        description="Maximum rating of the plant's interconnection with the transmission network at `bus`. Omit if not applicable. Units: MVA.",
+    )
+    input_active_power_limits: MinMax | None = Field(
+        None,
+        description="Minimum and maximum stable active power that the plant takes from the grid at the interconnection. Omit if not applicable. Units: MW.",
+    )
+    output_active_power_limits: MinMax | None = Field(
+        None,
+        description="Minimum and maximum stable active power that the plant gives to the grid at the interconnection. Omit if not applicable. Units: MW.",
+    )
+    reactive_power_limits: MinMax | None = Field(
+        None,
+        description="Minimum and maximum reactive power at the interconnection. Omit if not applicable. Units: MVAr.",
+    )
+    interconnection_efficiency: InOut | None = Field(
+        None,
+        description="Efficiency [0, 1.0] at the grid interconnection to model losses of the active power that flows `in` to and `out` of the plant at `bus`. Omit if not applicable.",
+    )
+
+
 class OperationalStates(Enum):
     OFFLINE = "OFFLINE"
     ONLINE = "ONLINE"
@@ -550,86 +582,12 @@ class OperationalStates(Enum):
     SHUTDOWN = "SHUTDOWN"
 
 
-class HydroDispatch(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    id: int = Field(..., description="Unique integer identifier for this component.")
-    name: str = Field(
+class HydroPowerPlantUnitGroupMap(RootModel[dict[constr(pattern=r"^[0-9]+$"), list[int]]]):
+    root: dict[constr(pattern=r"^[0-9]+$"), list[int]] = Field(
         ...,
-        description="Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.",
+        description="Unit groups of a hydro power plant. A unit group is a set of identical units that share their reservoirs. Keys are group numbers and values are unit ids. The array order is the commitment priority, used only when the formulation enforces a commitment order.",
+        title="HydroPowerPlantUnitGroupMap",
     )
-    available: bool = Field(
-        ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
-    )
-    bus: int = Field(..., description="ID of the bus that this component is connected to.")
-    remote_regulated_bus: int | None = Field(
-        None,
-        description="ID of the bus whose voltage this device regulates, to the `voltage_setpoint` of that bus, while the device regulates voltage; null regulates the bus this device is connected to. A value equal to `bus` is invalid.",
-    )
-    active_power: float = Field(
-        ...,
-        description="Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-    )
-    reactive_power: float = Field(
-        ...,
-        description="Initial reactive power set point of the unit. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
-    )
-    rating: float = Field(
-        ...,
-        description="Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
-    )
-    prime_mover_type: PrimeMovers = Field(
-        ..., description="Prime mover technology according to EIA 923."
-    )
-    active_power_limits: MinMax = Field(
-        ...,
-        description="Minimum and maximum stable active power levels. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-    )
-    reactive_power_limits: MinMax | None = Field(
-        None,
-        description="Minimum and maximum reactive power limits. Set to `null` if not applicable. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
-    )
-    ramp_limits: UpDown | None = Field(
-        None,
-        description="Ramp up and ramp down limits. Units: per power_units — NATURAL_UNITS: MW/min, COMPONENT_BASE: pu/min .",
-    )
-    time_limits: UpDown | None = Field(
-        None, description="Minimum up and minimum down time limits. Units: min."
-    )
-    base_power: float = Field(
-        ..., description="Base power of the unit for per unitization. Units: MVA."
-    )
-    power_units: UnitSystem = Field(
-        ...,
-        description="Unit basis for this component's power-family fields (active/reactive/apparent power, ratings, limits, ramp rates). COMPONENT_BASE: per unit on this component's own base_power. NATURAL_UNITS: the field's physical unit.",
-    )
-    status: OperationalStates | None = Field(
-        None, description="Operating state of the unit at the start of a simulation."
-    )
-    time_at_status: float | None = Field(
-        None,
-        description="Time the generator has been in its current `status`. default is the INFINITE_TIME sentinel (1e4 hours, 600000 minutes). Units: min.",
-    )
-    operation_cost: (
-        HydroGenerationCost | MarketBidCost | MarketBidTimeSeriesCost | ImportExportTimeSeriesCost
-    ) = Field(
-        ...,
-        description="Operating cost of generation. or MarketBidCost; default PSY.HydroGenerationCost(nothing)",
-        discriminator="cost_type",
-    )
-    dynamic_injector: int | None = Field(
-        None, description="ID of the corresponding dynamic injection device, if any."
-    )
-
-
-class HydroPowerPlant(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    id: int
-    name: str = Field(..., description="Name of the hydro power plant")
 
 
 class OperatingMode(Enum):
@@ -670,15 +628,15 @@ class HydroReservoir(BaseModel):
     )
     spillage_limits: MinMax | None = Field(
         None,
-        description="in psy5 a required param with an option to be nothing. Units: per level_data_type — USABLE_VOLUME: m3/s, TOTAL_VOLUME: m3/s, HEAD: m/s, ENERGY: MW .",
+        description="in psy5 a required param with an option to be nothing. Units: per level_data_type — USABLE_VOLUME: m3/s, TOTAL_VOLUME: m3/s, HEAD: m3/s, ENERGY: MW .",
     )
     inflow: float = Field(
         ...,
-        description="Units: per level_data_type — USABLE_VOLUME: m3/s, TOTAL_VOLUME: m3/s, HEAD: m/s, ENERGY: MW .",
+        description="Units: per level_data_type — USABLE_VOLUME: m3/s, TOTAL_VOLUME: m3/s, HEAD: m3/s, ENERGY: MW .",
     )
     outflow: float = Field(
         ...,
-        description="Units: per level_data_type — USABLE_VOLUME: m3/s, TOTAL_VOLUME: m3/s, HEAD: m/s, ENERGY: MW .",
+        description="Units: per level_data_type — USABLE_VOLUME: m3/s, TOTAL_VOLUME: m3/s, HEAD: m3/s, ENERGY: MW .",
     )
     level_targets: float | None = Field(
         None,
@@ -725,20 +683,20 @@ class HydroTurbine(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     bus: int = Field(..., description="ID of the bus that this component is connected to.")
     remote_regulated_bus: int | None = Field(
         None,
         description="ID of the bus whose voltage this device regulates, to the `voltage_setpoint` of that bus, while the device regulates voltage; null regulates the bus this device is connected to. A value equal to `bus` is invalid.",
     )
-    active_power: float = Field(
+    active_power_setpoint: float | None = Field(
         ...,
-        description="Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+        description="Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
     )
-    reactive_power: float = Field(
+    reactive_power_setpoint: float | None = Field(
         ...,
-        description="Initial reactive power set point of the unit. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+        description="Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
     )
     rating: float = Field(
         ...,
@@ -790,7 +748,9 @@ class HydroTurbine(BaseModel):
     outflow_limits: MinMax | None = Field(
         None, description="Turbine outflow limits. Set to `null` if not applicable. Units: m3/s."
     )
-    efficiency: float | None = Field(None, description="Turbine efficiency [0, 1.0]. Units: 1.")
+    efficiency: confloat(le=1.0, gt=0.0) | None = Field(
+        None, description="Turbine efficiency (0, 1.0]. Must be greater than zero. Units: 1."
+    )
     turbine_type: TurbineType | None = Field(None, description="Type of the turbine.")
     conversion_factor: float | None = Field(
         None, description="Conversion factor from flow/volume to energy: m^3 -> p.u-hr. Units: 1."
@@ -838,13 +798,16 @@ class ImpedanceCorrectionData(BaseModel):
 
 
 class VSCDCControlModes(Enum):
+    UNDEFINED = "UNDEFINED"
     DC_POWER = "DC_POWER"
     DC_VOLTAGE = "DC_VOLTAGE"
     DC_VOLTAGE_DROOP = "DC_VOLTAGE_DROOP"
 
 
 class VSCACControlModes(Enum):
+    UNDEFINED = "UNDEFINED"
     AC_REACTIVE_POWER = "AC_REACTIVE_POWER"
+    AC_POWER_FACTOR = "AC_POWER_FACTOR"
     AC_VOLTAGE = "AC_VOLTAGE"
 
 
@@ -859,16 +822,16 @@ class InterruptiblePowerLoad(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     bus: int = Field(..., description="ID of the bus that this component is connected to.")
     active_power: float = Field(
         ...,
-        description="Initial steady state active power demand. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+        description="Active power demand at the operating point that the data describes, for example a power flow case. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
     )
     reactive_power: float = Field(
         ...,
-        description="Initial steady state reactive power demand. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+        description="Reactive power demand at the operating point that the data describes, for example a power flow case. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
     )
     max_active_power: float = Field(
         ...,
@@ -911,7 +874,7 @@ class InterruptibleStandardLoad(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     bus: int = Field(..., description="ID of the bus that this component is connected to.")
     base_power: float = Field(
@@ -995,15 +958,7 @@ class Line(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
-    )
-    active_power_flow: float = Field(
-        ...,
-        description="Initial condition of active power flow on the line. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-    )
-    reactive_power_flow: float = Field(
-        ...,
-        description="Initial condition of reactive power flow on the line. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     arc: int = Field(..., description="An `Arc` defining this line `from` a bus `to` another bus.")
     r: float = Field(
@@ -1070,16 +1025,16 @@ class MotorLoad(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     bus: int = Field(..., description="ID of the bus that this component is connected to.")
     active_power: float = Field(
         ...,
-        description="Initial steady-state active power demand. A positive value indicates power consumption. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+        description="Active power demand at the operating point that the data describes, for example a power flow case. A positive value indicates power consumption. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
     )
     reactive_power: float = Field(
         ...,
-        description="Initial steady-state reactive power demand. A positive value indicates reactive power consumption. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+        description="Reactive power demand at the operating point that the data describes, for example a power flow case. A positive value indicates reactive power consumption. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
     )
     base_power: float = Field(
         ..., description="Base power of the unit for per unitization. Units: MVA."
@@ -1117,7 +1072,7 @@ class OfflineReserve(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     time_frame: float = Field(
         ..., description="The saturation time frame to provide reserve contribution. Units: min."
@@ -1158,7 +1113,7 @@ class OnlineReserve(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     time_frame: float = Field(
         ..., description="The saturation time frame to provide reserve contribution. Units: min."
@@ -1209,11 +1164,12 @@ class PlantAssociation(BaseModel):
     )
     plant_id: int = Field(..., description="ID of the parent plant supplemental attribute")
     entity_id: int = Field(
-        ..., description="ID of the generating unit (entity) participating in the plant"
+        ...,
+        description="ID of the member unit (entity) of the plant: a generator, or for a HybridPowerPlant also a load or a storage unit",
     )
     group_index: int = Field(
         ...,
-        description="Group number within the plant (shaft, penstock, PCC, or exclusion group, depending on the parent plant's type)",
+        description="Group number within the plant (shaft, penstock, PCC, or exclusion group, depending on the parent plant's type). Always 1 for a HybridPowerPlant member, because the plant has one PCC.",
     )
 
 
@@ -1272,16 +1228,16 @@ class PowerLoad(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     bus: int = Field(..., description="ID of the bus that this component is connected to.")
     active_power: float = Field(
         ...,
-        description="Initial steady-state active power demand. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+        description="Active power demand at the operating point that the data describes, for example a power flow case. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
     )
     reactive_power: float = Field(
         ...,
-        description="Initial steady-state reactive power demand. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+        description="Reactive power demand at the operating point that the data describes, for example a power flow case. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
     )
     base_power: float = Field(
         ..., description="Base power of the unit for per unitization. Units: MVA."
@@ -1317,20 +1273,20 @@ class RenewableDispatch(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     bus: int = Field(..., description="ID of the bus that this component is connected to.")
     remote_regulated_bus: int | None = Field(
         None,
         description="ID of the bus whose voltage this device regulates, to the `voltage_setpoint` of that bus, while the device regulates voltage; null regulates the bus this device is connected to. A value equal to `bus` is invalid.",
     )
-    active_power: float = Field(
+    active_power_setpoint: float | None = Field(
         ...,
-        description="Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+        description="Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
     )
-    reactive_power: float = Field(
+    reactive_power_setpoint: float | None = Field(
         ...,
-        description="Initial reactive power set point of the unit, used in some production cost modeling simulations. To set the reactive power in a load flow, use `power_factor`. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+        description="Reactive power setpoint of the unit. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
     )
     rating: float = Field(
         ...,
@@ -1343,9 +1299,9 @@ class RenewableDispatch(BaseModel):
         None,
         description="Minimum and maximum reactive power limits, used in some production cost model simulations and in power flow if the unit is connected to a `PV` bus. Set to `null` if not applicable. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
     )
-    power_factor: float = Field(
+    power_factor_setpoint: confloat(ge=0.0, le=1.0) | None = Field(
         ...,
-        description="Power factor [0, 1] set-point, used in some production cost modeling and in load flow if the unit is connected to a `PQ` bus. Units: 1.",
+        description="Power factor setpoint of the unit, in [0, 1]. `null` when the source gives no setpoint. Units: 1.",
     )
     operation_cost: (
         RenewableGenerationCost
@@ -1378,16 +1334,16 @@ class RenewableNonDispatch(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     bus: int = Field(..., description="ID of the bus that this component is connected to.")
-    active_power: float = Field(
+    active_power_setpoint: float | None = Field(
         ...,
-        description="Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+        description="Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
     )
-    reactive_power: float = Field(
+    reactive_power_setpoint: float | None = Field(
         ...,
-        description="Initial reactive power set point of the unit, used in some production cost modeling simulations. To set the reactive power in a load flow, use `power_factor`. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+        description="Reactive power setpoint of the unit. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
     )
     rating: float = Field(
         ...,
@@ -1396,9 +1352,9 @@ class RenewableNonDispatch(BaseModel):
     prime_mover_type: PrimeMovers = Field(
         ..., description="Prime mover technology according to EIA 923."
     )
-    power_factor: float = Field(
+    power_factor_setpoint: confloat(ge=0.0, le=1.0) | None = Field(
         ...,
-        description="Power factor [0, 1] set-point, used in some production cost modeling and in load flow if the unit is connected to a `PQ` bus. Units: 1.",
+        description="Power factor setpoint of the unit, in [0, 1]. `null` when the source gives no setpoint. Units: 1.",
     )
     base_power: float = Field(
         ..., description="Base power of the unit for per unitization. Units: MVA."
@@ -1441,12 +1397,12 @@ class ShiftablePowerLoad(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     bus: int = Field(..., description="ID of the bus that this component is connected to.")
     active_power: float = Field(
         ...,
-        description="Initial steady state active power demand. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+        description="Active power demand at the operating point that the data describes, for example a power flow case. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
     )
     active_power_limits: MinMax = Field(
         ...,
@@ -1454,7 +1410,7 @@ class ShiftablePowerLoad(BaseModel):
     )
     reactive_power: float = Field(
         ...,
-        description="Initial steady state reactive power demand. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+        description="Reactive power demand at the operating point that the data describes, for example a power flow case. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
     )
     max_active_power: float = Field(
         ...,
@@ -1497,20 +1453,20 @@ class Source(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     bus: int = Field(..., description="ID of the bus that this component is connected to.")
     remote_regulated_bus: int | None = Field(
         None,
         description="ID of the bus whose voltage this device regulates, to the `voltage_setpoint` of that bus, while the device regulates voltage; null regulates the bus this device is connected to. A value equal to `bus` is invalid.",
     )
-    active_power: float | None = Field(
-        None,
-        description="Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+    active_power_setpoint: float | None = Field(
+        ...,
+        description="Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
     )
-    reactive_power: float | None = Field(
-        None,
-        description="Initial reactive power set point of the unit. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+    reactive_power_setpoint: float | None = Field(
+        ...,
+        description="Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
     )
     active_power_limits: MinMax | None = Field(
         None,
@@ -1562,7 +1518,7 @@ class StandardLoad(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     bus: int = Field(..., description="ID of the bus that this component is connected to.")
     base_power: float = Field(
@@ -1651,50 +1607,13 @@ class SwitchedAdmittanceControlMode(Enum):
     DISCRETE_REACTIVE_FACTS = "DISCRETE_REACTIVE_FACTS"
 
 
-class SynchronousCondenser(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    id: int = Field(..., description="Unique integer identifier for this component.")
-    name: str = Field(
-        ...,
-        description="Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.",
-    )
-    available: bool = Field(
-        ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
-    )
-    bus: int = Field(..., description="ID of the bus that this component is connected to.")
-    remote_regulated_bus: int | None = Field(
-        None,
-        description="ID of the bus whose voltage this device regulates, to the `voltage_setpoint` of that bus, while the device regulates voltage; null regulates the bus this device is connected to. A value equal to `bus` is invalid.",
-    )
-    reactive_power: float = Field(
-        ...,
-        description="Initial reactive power set point of the unit. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
-    )
-    rating: float = Field(
-        ...,
-        description="Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
-    )
-    reactive_power_limits: MinMax | None = Field(
-        None,
-        description="Minimum and maximum reactive power limits. Set to `null` if not applicable. in psy5 a required param with an option to be nothing. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
-    )
-    base_power: float = Field(
-        ..., description="Base power of the unit for per unitization. Units: MVA."
-    )
-    power_units: UnitSystem = Field(
-        ...,
-        description="Unit basis for this component's power-family fields (active/reactive/apparent power, ratings, limits, ramp rates). COMPONENT_BASE: per unit on this component's own base_power. NATURAL_UNITS: the field's physical unit.",
-    )
-    active_power_losses: float | None = Field(
-        None,
-        description="Active power loss incurred by having the unit online. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-    )
-    dynamic_injector: int | None = Field(
-        None, description="ID of the corresponding dynamic injection device, if any."
-    )
+class SynchronousCondenserControlMode(Enum):
+    UNDEFINED = "UNDEFINED"
+    FIXED = "FIXED"
+    VOLTAGE = "VOLTAGE"
+    REACTIVE_PLANT = "REACTIVE_PLANT"
+    REACTIVE_VSC = "REACTIVE_VSC"
+    REACTIVE_FACTS = "REACTIVE_FACTS"
 
 
 class TModelHVDCLine(BaseModel):
@@ -1708,10 +1627,7 @@ class TModelHVDCLine(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
-    )
-    active_power_flow: float = Field(
-        ..., description="Initial condition of active power flow on the line. Units: MW."
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     arc: int = Field(..., description="An `Arc` defining this line `from` a bus `to` another bus.")
     base_current: float = Field(
@@ -1744,7 +1660,7 @@ class ThermalMultiStart(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     status: OperationalStates = Field(
         ..., description="Operating state of the unit at the start of a simulation."
@@ -1757,13 +1673,13 @@ class ThermalMultiStart(BaseModel):
         None,
         description="ID of the bus whose voltage this device regulates, to the `voltage_setpoint` of that bus, while the device regulates voltage; null regulates the bus this device is connected to. A value equal to `bus` is invalid.",
     )
-    active_power: float = Field(
+    active_power_setpoint: float | None = Field(
         ...,
-        description="Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+        description="Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
     )
-    reactive_power: float = Field(
+    reactive_power_setpoint: float | None = Field(
         ...,
-        description="Initial reactive power set point of the unit. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+        description="Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
     )
     rating: float = Field(
         ...,
@@ -1823,6 +1739,87 @@ class ThermalMultiStart(BaseModel):
     )
 
 
+class LogicalGenerationUnit(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    id: int = Field(..., description="Unique integer identifier for this component.")
+    name: str = Field(
+        ...,
+        description="Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.",
+    )
+    available: bool = Field(
+        ...,
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
+    )
+    status: OperationalStates = Field(
+        ..., description="Operating state of the unit at the start of a simulation."
+    )
+    commitment_mode: CommitmentModes | None = Field(
+        None, description="Commitment mode of the unit."
+    )
+    bus: int = Field(..., description="ID of the bus that this component is connected to.")
+    active_power_setpoint: float | None = Field(
+        ...,
+        description="Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+    )
+    reactive_power_setpoint: float | None = Field(
+        ...,
+        description="Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+    )
+    rating: float = Field(
+        ...,
+        description="Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
+    )
+    prime_mover_type: PrimeMovers = Field(
+        ..., description="Prime mover technology according to EIA 923."
+    )
+    fuel: ThermalFuels = Field(..., description="Prime mover fuel according to EIA 923.")
+    active_power_limits: MinMax = Field(
+        ...,
+        description="Minimum and maximum stable active power levels. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+    )
+    reactive_power_limits: MinMax | None = Field(
+        None,
+        description="Minimum and maximum reactive power limits. Set to `null` if not applicable. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+    )
+    ramp_limits: UpDown | None = Field(
+        None,
+        description="Ramp up and ramp down limits. Units: per power_units — NATURAL_UNITS: MW/min, COMPONENT_BASE: pu/min .",
+    )
+    power_trajectory: StartUpShutDown | None = Field(
+        None,
+        description="Power trajectory the unit will take during the start-up and shut-down ramp process. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+    )
+    time_limits: UpDown | None = Field(
+        None, description="Minimum up and minimum down time limits. Units: min."
+    )
+    start_time_limits: StartUpStages | None = Field(
+        None, description="Time limits for start-up based on turbine temperature. Units: min."
+    )
+    start_types: int = Field(
+        ...,
+        description="Number of start-up based on turbine temperature, where `1` = *hot*, `2` = *warm*, and `3` = *cold*.",
+    )
+    operation_cost: (
+        ThermalGenerationCost | MarketBidCost | MarketBidTimeSeriesCost | ImportExportTimeSeriesCost
+    ) = Field(..., description="Operating cost of generation.", discriminator="cost_type")
+    base_power: float = Field(
+        ..., description="Base power of the unit for per unitization. Units: MVA."
+    )
+    power_units: UnitSystem = Field(
+        ...,
+        description="Unit basis for this component's power-family fields (active/reactive/apparent power, ratings, limits, ramp rates). COMPONENT_BASE: per unit on this component's own base_power. NATURAL_UNITS: the field's physical unit.",
+    )
+    time_at_status: float | None = Field(
+        None, description="Time the unit has been in its current status. Units: min."
+    )
+    switching_times: UpDown | None = Field(
+        None,
+        description="Time it takes the unit to switch ONLINE (`up`) or OFFLINE (`down`) after a start or shut-down is initiated. Set to `null` if not modeled. Units: min.",
+    )
+
+
 class ThermalPowerPlant(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -1842,7 +1839,7 @@ class ThermalStandard(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     status: OperationalStates = Field(
         ..., description="Operating state of the unit at the start of a simulation."
@@ -1855,13 +1852,13 @@ class ThermalStandard(BaseModel):
         None,
         description="ID of the bus whose voltage this device regulates, to the `voltage_setpoint` of that bus, while the device regulates voltage; null regulates the bus this device is connected to. A value equal to `bus` is invalid.",
     )
-    active_power: float = Field(
+    active_power_setpoint: float | None = Field(
         ...,
-        description="Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+        description="Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
     )
-    reactive_power: float = Field(
+    reactive_power_setpoint: float | None = Field(
         ...,
-        description="Initial reactive power set point of the unit. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+        description="Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
     )
     rating: float = Field(
         ...,
@@ -1970,7 +1967,7 @@ class TransmissionInterface(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     active_power_flow_limits: MinMax = Field(
         ...,
@@ -2004,11 +2001,11 @@ class TwoTerminalGenericHVDCLine(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
-    active_power_flow: float = Field(
+    active_power_setpoint: float = Field(
         ...,
-        description="Initial condition of active power flow on the line. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+        description="Scheduled active power transfer from the `from` bus to the `to` bus. The solved from and to flows and the loss are outputs. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
     )
     arc: int = Field(..., description="An Arc defining this line `from` a bus `to` another bus.")
     rating: float = Field(
@@ -2066,33 +2063,25 @@ class TwoTerminalVSCLine(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     arc: int = Field(..., description="An Arc defining this line `from` a bus `to` another bus.")
-    active_power_flow: float = Field(
-        ...,
-        description="Initial condition of active power flowing from the from-bus to the to-bus in DC. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-    )
     rating: float = Field(
         ...,
         description="Transfer rating of the DC line, independent of the converter ratings at each end. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
     )
     g: float | None = Field(None, description="Series conductance of the DC line. Units: S.")
-    dc_current: float | None = Field(
+    reactive_power_setpoint_from: float | None = Field(
         None,
-        description="DC current on the converter flowing in the DC line, from `from` bus to `to` bus. Units: kA.",
+        description="Reactive power setpoint of the `from` converter, injected into the `from` bus. Required when `ac_control_from` is `AC_REACTIVE_POWER`; `null` otherwise. The solved reactive power is an output. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
     )
-    reactive_power_from: float | None = Field(
-        None,
-        description="Initial condition of reactive power flowing into the from-bus. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+    dc_control_from: VSCDCControlModes = Field(
+        ...,
+        description="DC-side control mode of the `from` converter. `UNDEFINED` when the input data gives no mode; then no mode-selected setpoint is required.",
     )
-    dc_control_from: VSCDCControlModes | None = Field(
-        None,
-        description="DC-side control mode of the `from` converter. No default: an in-service converter always controls something on each side, so the mode is supplied explicitly.",
-    )
-    ac_control_from: VSCACControlModes | None = Field(
-        None,
-        description="AC-side control mode of the `from` converter. No default: an in-service converter always controls something on each side, so the mode is supplied explicitly.",
+    ac_control_from: VSCACControlModes = Field(
+        ...,
+        description="AC-side control mode of the `from` converter. `UNDEFINED` when the input data gives no mode; then no mode-selected setpoint is required.",
     )
     dc_power_setpoint_from: float | None = Field(
         None,
@@ -2104,7 +2093,7 @@ class TwoTerminalVSCLine(BaseModel):
     )
     power_factor_setpoint_from: confloat(ge=-1.0, le=1.0) | None = Field(
         None,
-        description="Power-factor setpoint of the `from` bus converter, used when `ac_control_from` is `AC_REACTIVE_POWER`; `null` otherwise. Units: 1.",
+        description="Target power factor of the `from` converter AC injection, required when `ac_control_from` is `AC_POWER_FACTOR`; `null` otherwise. Units: 1.",
     )
     rated_ac_voltage_from: float | None = Field(
         None,
@@ -2136,17 +2125,17 @@ class TwoTerminalVSCLine(BaseModel):
         None,
         description="DC-voltage droop gain on the `from` converter, used when `dc_control_from` is `DC_VOLTAGE_DROOP`: `V_dc = dc_voltage_setpoint_from - dc_voltage_droop_from * P_c`, with `V_dc` in kV and `P_c` in MW regardless of `power_units`. A value of 0.0 disables droop. Units: kV/MW.",
     )
-    reactive_power_to: float | None = Field(
+    reactive_power_setpoint_to: float | None = Field(
         None,
-        description="Initial condition of reactive power flowing into the to-bus. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+        description="Reactive power setpoint of the `to` converter, injected into the `to` bus. Required when `ac_control_to` is `AC_REACTIVE_POWER`; `null` otherwise. The solved reactive power is an output. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
     )
-    dc_control_to: VSCDCControlModes | None = Field(
-        None,
-        description="DC-side control mode of the `to` converter. No default: an in-service converter always controls something on each side, so the mode is supplied explicitly.",
+    dc_control_to: VSCDCControlModes = Field(
+        ...,
+        description="DC-side control mode of the `to` converter. `UNDEFINED` when the input data gives no mode; then no mode-selected setpoint is required.",
     )
-    ac_control_to: VSCACControlModes | None = Field(
-        None,
-        description="AC-side control mode of the `to` converter. No default: an in-service converter always controls something on each side, so the mode is supplied explicitly.",
+    ac_control_to: VSCACControlModes = Field(
+        ...,
+        description="AC-side control mode of the `to` converter. `UNDEFINED` when the input data gives no mode; then no mode-selected setpoint is required.",
     )
     dc_power_setpoint_to: float | None = Field(
         None,
@@ -2158,7 +2147,7 @@ class TwoTerminalVSCLine(BaseModel):
     )
     power_factor_setpoint_to: confloat(ge=-1.0, le=1.0) | None = Field(
         None,
-        description="Power-factor setpoint of the `to` bus converter, used when `ac_control_to` is `AC_REACTIVE_POWER`; `null` otherwise. Units: 1.",
+        description="Target power factor of the `to` converter AC injection, required when `ac_control_to` is `AC_POWER_FACTOR`; `null` otherwise. Units: 1.",
     )
     rated_ac_voltage_to: float | None = Field(
         None,
@@ -2309,6 +2298,14 @@ class CombinedCycleBlock(BaseModel):
     heat_recovery_to_steam_factor: float | None = Field(
         None, description="Factor for heat recovery to steam conversion"
     )
+    hrsg_heat_loss: HeatLossCurve | None = Field(
+        None,
+        description="Heat each HRSG of the block loses as a function of the output of each committed CT that feeds it, taken from the recovered heat. Absent means no heat loss.",
+    )
+    duct_firing: list[DuctFiring] | None = Field(
+        None,
+        description="Duct firing of the block's steam turbines, at most one entry per steam turbine (CA) unit. Empty means no duct firing.",
+    )
 
 
 class ExponentialLoad(BaseModel):
@@ -2322,16 +2319,16 @@ class ExponentialLoad(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     bus: int = Field(..., description="ID of the bus that this component is connected to.")
     active_power: float = Field(
         ...,
-        description="Active power coefficient, P0. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+        description="Active power coefficient P0, the active power demand at 1 pu voltage. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
     )
     reactive_power: float = Field(
         ...,
-        description="Reactive power coefficient, Q0. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+        description="Reactive power coefficient Q0, the reactive power demand at 1 pu voltage. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
     )
     alpha: float = Field(
         ...,
@@ -2375,7 +2372,7 @@ class FACTSControlDevice(BaseModel):
     id: int = Field(..., description="Unique integer identifier for this component.")
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     bus: int = Field(..., description="ID of the sending end bus.")
     control_mode: FACTSControlDeviceControlMode | None = Field(
@@ -2384,10 +2381,6 @@ class FACTSControlDevice(BaseModel):
     max_shunt_current: float = Field(
         ...,
         description="Maximum shunt current at the sending end bus; entered at unity voltage. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
-    )
-    reactive_power_required: float = Field(
-        ...,
-        description="Total reactive power required to hold voltage at sending bus, as a fraction in the range 0-1. Units: 1.",
     )
     max_reactive_power: float | None = Field(
         None,
@@ -2425,7 +2418,7 @@ class GroupReserve(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     requirement: float = Field(..., description="The value of required reserves. Units: MW.")
     variable: CostCurve | None = Field(
@@ -2437,7 +2430,7 @@ class GroupReserve(BaseModel):
     )
 
 
-class HybridSystem(BaseModel):
+class HydroDispatch(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -2448,73 +2441,78 @@ class HybridSystem(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
-    )
-    status: OperationalStates = Field(
-        ..., description="Operating state of the unit at the start of a simulation."
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     bus: int = Field(..., description="ID of the bus that this component is connected to.")
     remote_regulated_bus: int | None = Field(
         None,
         description="ID of the bus whose voltage this device regulates, to the `voltage_setpoint` of that bus, while the device regulates voltage; null regulates the bus this device is connected to. A value equal to `bus` is invalid.",
     )
-    active_power: float = Field(
+    active_power_setpoint: float | None = Field(
         ...,
-        description="Initial active power set point of the unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+        description="Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
     )
-    reactive_power: float = Field(
+    reactive_power_setpoint: float | None = Field(
         ...,
-        description="Initial reactive power set point of the unit. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+        description="Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
     )
-    base_power: float = Field(
+    rating: float = Field(
         ...,
-        description="Base power of the unit for per unitization, which is commonly the same as `interconnection_rating`. Units: MVA.",
+        description="Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
     )
-    power_units: UnitSystem = Field(
+    prime_mover_type: PrimeMovers = Field(
+        ..., description="Prime mover technology according to EIA 923."
+    )
+    active_power_limits: MinMax = Field(
         ...,
-        description="Unit basis for this component's power-family fields (active/reactive/apparent power, ratings, limits, ramp rates). COMPONENT_BASE: per unit on this component's own base_power. NATURAL_UNITS: the field's physical unit.",
-    )
-    operation_cost: MarketBidCost = Field(
-        ..., description="`MarketBidCost` of operating the hybrid system."
-    )
-    thermal_unit: int | None = Field(
-        None, description="ID of a thermal generator with supertype `ThermalGen`, if any."
-    )
-    electric_load: int | None = Field(
-        None, description="ID of a load with supertype `ElectricLoad`, if any."
-    )
-    storage: int | None = Field(
-        None, description="ID of an energy storage system with supertype `Storage`, if any."
-    )
-    renewable_unit: int | None = Field(
-        None, description="ID of a renewable generator with supertype `RenewableGen`, if any."
-    )
-    interconnection_impedance: ComplexNumber | None = Field(
-        None,
-        description="Impedance between the hybrid system and the grid interconnection. Per-unit on `base_power`. Units: pu.",
-    )
-    interconnection_rating: float | None = Field(
-        None,
-        description="Maximum rating of the hybrid system's interconnection with the transmission network. Set to `null` if not applicable. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
-    )
-    input_active_power_limits: MinMax | None = Field(
-        None,
-        description="Minimum and maximum stable input active power levels. Set to `null` if not applicable. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-    )
-    output_active_power_limits: MinMax | None = Field(
-        None,
-        description="Minimum and maximum stable output active power levels. Set to `null` if not applicable. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+        description="Minimum and maximum stable active power levels. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
     )
     reactive_power_limits: MinMax | None = Field(
         None,
         description="Minimum and maximum reactive power limits. Set to `null` if not applicable. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
     )
-    interconnection_efficiency: InOut | None = Field(
+    ramp_limits: UpDown | None = Field(
         None,
-        description="Efficiency [0, 1.0] at the grid interconnection to model losses `in` and `out` of the common DC-side conversion. Set to `null` if not applicable.",
+        description="Ramp up and ramp down limits. Units: per power_units — NATURAL_UNITS: MW/min, COMPONENT_BASE: pu/min .",
+    )
+    time_limits: UpDown | None = Field(
+        None, description="Minimum up and minimum down time limits. Units: min."
+    )
+    base_power: float = Field(
+        ..., description="Base power of the unit for per unitization. Units: MVA."
+    )
+    power_units: UnitSystem = Field(
+        ...,
+        description="Unit basis for this component's power-family fields (active/reactive/apparent power, ratings, limits, ramp rates). COMPONENT_BASE: per unit on this component's own base_power. NATURAL_UNITS: the field's physical unit.",
+    )
+    status: OperationalStates | None = Field(
+        None, description="Operating state of the unit at the start of a simulation."
+    )
+    time_at_status: float | None = Field(
+        None,
+        description="Time the generator has been in its current `status`. default is the INFINITE_TIME sentinel (1e4 hours, 600000 minutes). Units: min.",
+    )
+    operation_cost: (
+        HydroGenerationCost | MarketBidCost | MarketBidTimeSeriesCost | ImportExportTimeSeriesCost
+    ) = Field(
+        ...,
+        description="Operating cost of generation. or MarketBidCost; default PSY.HydroGenerationCost(nothing)",
+        discriminator="cost_type",
     )
     dynamic_injector: int | None = Field(
         None, description="ID of the corresponding dynamic injection device, if any."
+    )
+
+
+class HydroPowerPlant(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    id: int
+    name: str = Field(..., description="Name of the hydro power plant")
+    unit_group_map: HydroPowerPlantUnitGroupMap | None = Field(
+        None,
+        description="Mapping of unit groups to their units. A unit group is a set of identical units that share their reservoirs. Keys are group numbers and values are unit ids. The array order is the commitment priority, used only when the formulation enforces a commitment order.",
     )
 
 
@@ -2529,20 +2527,20 @@ class HydroPumpTurbine(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     bus: int = Field(..., description="ID of the bus that this component is connected to.")
     remote_regulated_bus: int | None = Field(
         None,
         description="ID of the bus whose voltage this device regulates, to the `voltage_setpoint` of that bus, while the device regulates voltage; null regulates the bus this device is connected to. A value equal to `bus` is invalid.",
     )
-    active_power: float = Field(
+    active_power_setpoint: float | None = Field(
         ...,
-        description="Initial active power set point of the turbine unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+        description="Active power dispatch setpoint of the turbine unit. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
     )
-    reactive_power: float = Field(
+    reactive_power_setpoint: float | None = Field(
         ...,
-        description="Initial reactive power set point of the unit. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+        description="Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
     )
     rating: float = Field(
         ...,
@@ -2601,12 +2599,13 @@ class HydroPumpTurbine(BaseModel):
         description="Operating cost of generation. or MarketBidCost; default PSY.HydroGenerationCost(nothing)",
         discriminator="cost_type",
     )
-    active_power_pump: float | None = Field(
+    active_power_pump_setpoint: float | None = Field(
         None,
-        description="Initial active power set point of the pump unit. For power flow, this is the steady state operating point of the system. For production cost modeling, this may or may not be used as the initial starting point for the solver, depending on the solver used. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+        description="Active power dispatch setpoint of the pump unit. At a `REF` bus, or for a unit that shares the slack, the solve can change the delivered active power, which is an output. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
     )
-    efficiency: TurbinePump | None = Field(
-        None, description="Turbine/Pump efficiency [0, 1.0]. Units: 1."
+    efficiency: TurbinePumpEfficiency | None = Field(
+        None,
+        description="Turbine/Pump efficiency (0, 1.0]. Both must be greater than zero. Units: 1.",
     )
     transition_time: TurbinePump | None = Field(
         None, description="Transition time to switch into the specific mode. Units: min."
@@ -2643,14 +2642,10 @@ class InterconnectingConverter(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     bus: int = Field(..., description="ID of the bus on the AC side of this converter.")
     dc_bus: int = Field(..., description="ID of the bus on the DC side of this converter.")
-    active_power: float = Field(
-        ...,
-        description="Active power on the DC side. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-    )
     rating: float = Field(
         ...,
         description="Maximum output power rating of the converter. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
@@ -2670,7 +2665,6 @@ class InterconnectingConverter(BaseModel):
         None,
         description="Minimum and maximum reactive power limits. Set to `null` if not applicable. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
     )
-    dc_current: float | None = Field(None, description="DC current on the converter. Units: kA.")
     max_dc_current: float | None = Field(
         None, description="Maximum stable dc current limits. 9999 means no limit. Units: kA."
     )
@@ -2678,29 +2672,28 @@ class InterconnectingConverter(BaseModel):
         None,
         description="Linear or quadratic loss (power) as a function of the converter's DC current.",
     )
-    dc_control: VSCDCControlModes | None = Field(
-        None,
-        description="DC-side control mode of the converter. No default: an in-service converter always controls something on each side, so the mode is supplied explicitly.",
+    dc_control: VSCDCControlModes = Field(
+        ...,
+        description="DC-side control mode of the converter. `UNDEFINED` when the input data gives no mode; then no mode-selected setpoint is required. Under `DC_VOLTAGE` and `DC_VOLTAGE_DROOP`, the DC voltage target is the `voltage_setpoint` of `dc_bus`.",
     )
-    ac_control: VSCACControlModes | None = Field(
-        None,
-        description="AC-side control mode of the converter. No default: an in-service converter always controls something on each side, so the mode is supplied explicitly.",
+    ac_control: VSCACControlModes = Field(
+        ...,
+        description="AC-side control mode of the converter. `UNDEFINED` when the input data gives no mode; then no mode-selected setpoint is required.",
     )
     dc_power_setpoint: float | None = Field(
         None,
         description="Active-power order of the converter, used when `dc_control` is `DC_POWER`; `null` otherwise. Positive means the converter supplies power to the AC network; negative means it withdraws power from it. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
     )
-    dc_voltage_setpoint: float | None = Field(
-        None,
-        description="DC-side voltage target of the converter, used when `dc_control` is `DC_VOLTAGE` or `DC_VOLTAGE_DROOP`; `null` otherwise. Units: kV.",
-    )
     rated_dc_voltage: float | None = Field(
+        None, description="Rated DC voltage of the converter; 0.0 means unspecified. Units: kV."
+    )
+    reactive_power_setpoint: float | None = Field(
         None,
-        description="Rated DC voltage of the converter, the base for `dc_voltage_setpoint` and `voltage_limits`; 0.0 means unspecified. Units: kV.",
+        description="Reactive power setpoint of the converter, injected into the AC bus. Required when `ac_control` is `AC_REACTIVE_POWER`; `null` otherwise. The solved reactive power is an output. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
     )
     power_factor_setpoint: confloat(ge=-1.0, le=1.0) | None = Field(
         None,
-        description="Power-factor setpoint of the converter, used when `ac_control` is `AC_REACTIVE_POWER`; `null` otherwise. Units: 1.",
+        description="Target power factor of the converter AC injection, required when `ac_control` is `AC_POWER_FACTOR`; `null` otherwise. Units: 1.",
     )
     rated_ac_voltage: float | None = Field(
         None,
@@ -2708,7 +2701,7 @@ class InterconnectingConverter(BaseModel):
     )
     dc_voltage_droop: float | None = Field(
         None,
-        description="DC-voltage droop gain on the converter, used when `dc_control` is `DC_VOLTAGE_DROOP`: `V_dc = dc_voltage_setpoint - dc_voltage_droop * P_c`, with `V_dc` in kV and `P_c` in MW regardless of `power_units`. A value of 0.0 disables droop. Units: kV/MW.",
+        description="DC-voltage droop gain on the converter, used when `dc_control` is `DC_VOLTAGE_DROOP`: `V_dc = V_set - dc_voltage_droop * P_c`, where `V_set` is the `voltage_setpoint` of `dc_bus`, with `V_dc` and `V_set` in kV and `P_c` in MW regardless of `power_units`. A value of 0.0 disables droop. Units: kV/MW.",
     )
     remote_regulated_bus: int | None = Field(
         None,
@@ -2737,7 +2730,7 @@ class SwitchedAdmittance(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     bus: int = Field(..., description="ID of the bus that this component is connected to.")
     admittance_units: ShuntAdmittanceUnitBasis | None = Field(
@@ -2746,7 +2739,7 @@ class SwitchedAdmittance(BaseModel):
     )
     number_engaged: list[int] | None = Field(
         None,
-        description="Vector with the number of steps currently engaged (switched in) for each adjustable shunt block. For example, `number_engaged[2]` is the number of steps in service at block 2, and cannot exceed `number_of_steps[2]`.",
+        description="Vector with the as-set number of steps engaged (switched in) for each adjustable shunt block; under control it is the start position. For example, `number_engaged[2]` is the number of steps in service at block 2, and cannot exceed `number_of_steps[2]`. The solved steps are an output.",
     )
     number_of_steps: list[int] | None = Field(
         None,
@@ -2756,9 +2749,9 @@ class SwitchedAdmittance(BaseModel):
         None,
         description="Vector with admittance increment step for each adjustable shunt block. For example, `Y_increase[2]` is the complex admittance increment for each step at block 2. Units: per admittance_units — NATURAL_UNITS: S, COMPONENT_MVAR: MVAr .",
     )
-    solved_admittance: float | None = Field(
-        None,
-        description="Solved-case switched shunt admittance (PSS/E BINIT); when present it is the shunt's effective admittance, used in place of `number_engaged` * `Y_increase`. Units: per admittance_units — NATURAL_UNITS: S, COMPONENT_MVAR: MVAr .",
+    admittance_setting: float | None = Field(
+        ...,
+        description="As-set switched shunt admittance (PSS/E BINIT). In `FIXED` mode it is the locked value and must not be null; in the control modes it is the start position. `null` only when the source gives no as-set value; the start position is then `number_engaged` * `Y_increase`. The solved admittance is an output. Units: per admittance_units — NATURAL_UNITS: S, COMPONENT_MVAR: MVAr .",
     )
     voltage_limits: MinMax | None = Field(
         None,
@@ -2778,6 +2771,60 @@ class SwitchedAdmittance(BaseModel):
     )
     dynamic_injector: int | None = Field(
         None, description="ID of the corresponding dynamic injection model for admittance, if any."
+    )
+
+
+class SynchronousCondenser(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    id: int = Field(..., description="Unique integer identifier for this component.")
+    name: str = Field(
+        ...,
+        description="Name of the component. Components of the same type (e.g., `PowerLoad`) must have unique names, but components of different types (e.g., `PowerLoad` and `ACBus`) can have the same name.",
+    )
+    available: bool = Field(
+        ...,
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
+    )
+    bus: int = Field(..., description="ID of the bus that this component is connected to.")
+    control_mode: SynchronousCondenserControlMode | None = Field(
+        None,
+        description="Synchronous condenser control mode. `FIXED` uses `reactive_power_setpoint`, `VOLTAGE` uses the `voltage_setpoint` of the regulated bus, and the reactive modes use `reactive_power_range_limits`; `UNDEFINED` uses none of them.",
+    )
+    remote_regulated_bus: int | None = Field(
+        None,
+        description="ID of the bus this condenser regulates: under `VOLTAGE`, the bus whose voltage it holds at the `voltage_setpoint` of that bus; under the reactive modes, the bus of the device whose reactive quantity it regulates. null means the bus this condenser is connected to. A value equal to `bus` is invalid.",
+    )
+    reactive_power_range_limits: MinMax | None = Field(
+        None,
+        description="Regulated reactive-power band as a fraction of the regulated device's reactive power range, the plant, converter or FACTS device at the regulated bus; 0.2 to 0.8 means 20 to 80 percent of that device's Qmin-to-Qmax span. `null` unless `control_mode` selects it. Units: 1.",
+    )
+    reactive_power_setpoint: float | None = Field(
+        ...,
+        description="Reactive power injection held when `control_mode` is `FIXED`, where it must not be null. Under `VOLTAGE` and the reactive modes the delivered reactive power is an output. `null` when the input data gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+    )
+    rating: float = Field(
+        ...,
+        description="Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .",
+    )
+    reactive_power_limits: MinMax | None = Field(
+        None,
+        description="Minimum and maximum reactive power limits. Set to `null` if not applicable. in psy5 a required param with an option to be nothing. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
+    )
+    base_power: float = Field(
+        ..., description="Base power of the unit for per unitization. Units: MVA."
+    )
+    power_units: UnitSystem = Field(
+        ...,
+        description="Unit basis for this component's power-family fields (active/reactive/apparent power, ratings, limits, ramp rates). COMPONENT_BASE: per unit on this component's own base_power. NATURAL_UNITS: the field's physical unit.",
+    )
+    active_power_losses: float | None = Field(
+        None,
+        description="Active power loss incurred by having the unit online. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
+    )
+    dynamic_injector: int | None = Field(
+        None, description="ID of the corresponding dynamic injection device, if any."
     )
 
 
@@ -2871,10 +2918,11 @@ class TransformerCircuit(BaseModel):
     )
     tap: float | None = Field(
         None,
-        description="Normalized tap changer position for voltage control, varying between 0 and 2, with 1 centered at the nominal voltage. Units: 1.",
+        description="Normalized tap ratio, varying between 0 and 2, with 1 centered at the nominal voltage. When `control_objective` moves the tap, this is the start position; the solved position is an output. Units: 1.",
     )
     alpha: float | None = Field(
-        None, description="Initial condition of phase shift across this circuit. Units: rad."
+        None,
+        description="Phase shift across this circuit. When `control_objective` moves the phase angle, this is the start position; the solved phase shift is an output. Units: rad.",
     )
     parameter_units: ImpedanceUnitBasis | None = Field(
         None, description="Unit basis for this circuit's impedance fields (r, x)."
@@ -2938,14 +2986,6 @@ class TransformerCircuit(BaseModel):
         None,
         description="Operator-set minimum and maximum flow in each direction, applied in addition to `rating`. Absent means no operational limit. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
     )
-    active_power_flow: float | None = Field(
-        None,
-        description="Initial condition of active power flow through this circuit. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
-    )
-    reactive_power_flow: float | None = Field(
-        None,
-        description="Initial condition of reactive power flow through this circuit. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .",
-    )
     base_power: float | None = Field(
         None, description="Base power for per unitization of this circuit. Units: MVA."
     )
@@ -2974,15 +3014,11 @@ class TwoTerminalLCCLine(BaseModel):
     )
     available: bool = Field(
         ...,
-        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`). Unavailable components are excluded during simulations.",
+        description="Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`).",
     )
     arc: int = Field(
         ...,
         description="An Arc defining this line `from` a rectifier bus `to` an inverter bus. The rectifier bus must be specified in the `from` bus and inverter bus in the `to` bus.",
-    )
-    active_power_flow: float = Field(
-        ...,
-        description="Initial condition of active power flow on the line. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .",
     )
     r: float = Field(..., description="Series resistance of the DC line. Units: ohm.")
     power_transfer_setpoint: float | None = Field(
@@ -3048,7 +3084,8 @@ class TwoTerminalLCCLine(BaseModel):
         description="Rectifier transformer ratio between the primary and secondary side AC voltages. Units: 1.",
     )
     rectifier_tap_setting: float | None = Field(
-        None, description="Rectifier transformer tap setting. Units: 1."
+        None,
+        description="Rectifier transformer tap. A solve uses it as the start position; the solved tap is an output. Units: 1.",
     )
     rectifier_tap_limits: MinMax | None = Field(
         None,
@@ -3056,9 +3093,6 @@ class TwoTerminalLCCLine(BaseModel):
     )
     rectifier_tap_step: float | None = Field(
         None, description="Rectifier transformer tap step value. Units: 1."
-    )
-    rectifier_delay_angle: float | None = Field(
-        None, description="Rectifier firing delay angle (alpha). Units: rad."
     )
     rectifier_capacitor_reactance: float | None = Field(
         None,
@@ -3069,7 +3103,8 @@ class TwoTerminalLCCLine(BaseModel):
         description="Inverter transformer ratio between the primary and secondary side AC voltages. Units: 1.",
     )
     inverter_tap_setting: float | None = Field(
-        None, description="Inverter transformer tap setting. Units: 1."
+        None,
+        description="Inverter transformer tap. A solve uses it as the start position; the solved tap is an output. Units: 1.",
     )
     inverter_tap_limits: MinMax | None = Field(
         None,
@@ -3077,9 +3112,6 @@ class TwoTerminalLCCLine(BaseModel):
     )
     inverter_tap_step: float | None = Field(
         None, description="Inverter transformer tap step value. Units: 1."
-    )
-    inverter_extinction_angle: float | None = Field(
-        None, description="Inverter extinction angle (gamma). Units: rad."
     )
     inverter_capacitor_reactance: float | None = Field(
         None,

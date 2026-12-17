@@ -26,9 +26,10 @@ fn die(message: String) -> ! {
     process::exit(1);
 }
 
-/// `(rename, default fn path)` from a field's or variant's serde attributes.
-fn serde_items(attrs: &[syn::Attribute]) -> (Option<String>, Option<String>) {
-    let (mut rename, mut default) = (None, None);
+/// `(rename, default fn path, deserialize_with)` from a field's or variant's serde
+/// attributes.
+fn serde_items(attrs: &[syn::Attribute]) -> (Option<String>, Option<String>, bool) {
+    let (mut rename, mut default, mut deserialize_with) = (None, None, false);
     for attr in attrs.iter().filter(|a| a.path().is_ident("serde")) {
         let Meta::List(list) = &attr.meta else { continue };
         let metas = list
@@ -49,11 +50,14 @@ fn serde_items(attrs: &[syn::Attribute]) -> (Option<String>, Option<String>) {
                 Meta::Path(p) if p.is_ident("default") => {
                     default = Some(String::new());
                 }
+                Meta::NameValue(nv) if nv.path.is_ident("deserialize_with") => {
+                    deserialize_with = true;
+                }
                 _ => {}
             }
         }
     }
-    (rename, default)
+    (rename, default, deserialize_with)
 }
 
 fn last_segment(ty: &Type) -> Option<&syn::PathSegment> {
@@ -164,7 +168,7 @@ fn main() {
         let mut out_enums = Map::new();
         for field in &fields.named {
             let ident = field.ident.as_ref().unwrap().to_string();
-            let (rename, default) = serde_items(&field.attrs);
+            let (rename, default, deserialize_with) = serde_items(&field.attrs);
             let wire = rename.unwrap_or_else(|| ident.trim_start_matches("r#").to_string());
             let (inner, is_option) = unwrap_option(&field.ty);
             let default_json = match default.as_deref() {
@@ -180,7 +184,9 @@ fn main() {
                         .unwrap_or_else(|| die(format!("{}.{wire}: no default fn {name}", s.ident)))
                 }
             };
-            if default.is_none() && !is_option {
+            // serde treats a missing `Option` field as `None` unless a `deserialize_with`
+            // replaces its decoder; then the key must be present.
+            if default.is_none() && (!is_option || deserialize_with) {
                 required.push(json!(wire));
             }
             if let Some(values) = last_segment(inner).and_then(|seg| enums.get(&seg.ident.to_string())) {

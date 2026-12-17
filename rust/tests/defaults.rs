@@ -65,13 +65,15 @@ fn optional_field_with_a_default_stays_absent() {
 fn nullable_field_stays_null_and_defaulted_field_stays_absent() {
     let converter: InterconnectingConverter = serde_json::from_value(json!({
         "id": 1, "name": "c", "available": true, "bus": 1, "dc_bus": 2,
-        "active_power": 0.0, "rating": 1.0, "base_power": 100.0,
+        "rating": 1.0, "base_power": 100.0,
         "power_units": "NATURAL_UNITS",
-        "active_power_limits": {"min": 0.0, "max": 1.0}
+        "active_power_limits": {"min": 0.0, "max": 1.0},
+        "dc_control": "UNDEFINED", "ac_control": "UNDEFINED",
+        "remote_regulated_bus": null
     }))
     .unwrap_or_else(|e| panic!("{e}"));
     let out = written(&converter);
-    assert!(out.get("remote_bus_control").is_none_or(Value::is_null));
+    assert!(out.get("remote_regulated_bus").is_none_or(Value::is_null));
     // The schema default of power_factor_weighting_fraction is 1.0; it is not inserted.
     assert!(
         out.get("power_factor_weighting_fraction").is_none(),
@@ -105,14 +107,16 @@ fn integer_enums_reject_values_the_schema_does_not_list() {
 
 #[test]
 fn optional_ref_to_a_defaulted_type_stays_absent() {
-    let curve: FuelCurve = serde_json::from_value(json!({
+    let curve: EnergyInputCurve = serde_json::from_value(json!({
         "value_curve": linear(0.0),
         "vom_cost": linear(0.0),
         "power_units": "NATURAL_UNITS",
-        "fuel_units": "MMBTU"
+        "energy_input_cost": 0.0,
+        "energy_input_cost_units": "USD/MMBtu",
+        "energy_input_units": "MMBtu"
     }))
     .unwrap_or_else(|e| panic!("{e}"));
     assert!(written(&curve)
-        .get("startup_fuel_offtake")
+        .get("startup_energy_input_offtake")
         .is_none_or(Value::is_null));
 }
