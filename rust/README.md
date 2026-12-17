@@ -144,13 +144,13 @@ use power_openapi_models::generated::UnitSystem;
 use power_openapi_models::units::{conversion_factor, field_unit, unit_base, FieldUnit};
 
 if let Some(FieldUnit::Discriminated { discriminator, units }) =
-    field_unit("ThermalStandard", "active_power")
+    field_unit("ThermalStandard", "active_power_setpoint")
 {
     assert_eq!(discriminator, "power_units");
     let natural = units.iter().find(|(k, _)| *k == UnitSystem::NaturalUnits.as_str());
     assert_eq!(natural.map(|(_, u)| u.unit), Some("MW"));
 }
-assert_eq!(unit_base("ACBus", "magnitude"), Some("base_voltage"));
+assert_eq!(unit_base("ACBus", "voltage_setpoint"), Some("base_voltage"));
 assert_eq!(conversion_factor("ActivePower", "kW"), Some(0.001));
 ```
 

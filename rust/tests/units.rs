@@ -5,16 +5,16 @@ use power_openapi_models::units::{conversion_factor, field_unit, unit_base, Fiel
 
 #[test]
 fn fixed_unit_and_base() {
-    let magnitude = Unit {
+    let voltage_setpoint = Unit {
         unit: "pu",
         quantity: "Voltage",
     };
     assert_eq!(
-        field_unit("ACBus", "magnitude"),
-        Some(FieldUnit::Fixed(magnitude))
+        field_unit("ACBus", "voltage_setpoint"),
+        Some(FieldUnit::Fixed(voltage_setpoint))
     );
-    assert_eq!(unit_base("ACBus", "magnitude"), Some("base_voltage"));
-    assert_eq!(unit_base("ACBus", "angle"), None);
+    assert_eq!(unit_base("ACBus", "voltage_setpoint"), Some("base_voltage"));
+    assert_eq!(unit_base("ACBus", "base_voltage"), None);
 }
 
 #[test]
@@ -22,9 +22,9 @@ fn discriminated_unit() {
     let Some(FieldUnit::Discriminated {
         discriminator,
         units,
-    }) = field_unit("ThermalStandard", "active_power")
+    }) = field_unit("ThermalStandard", "active_power_setpoint")
     else {
-        panic!("ThermalStandard.active_power is not discriminated");
+        panic!("ThermalStandard.active_power_setpoint is not discriminated");
     };
     assert_eq!(discriminator, "power_units");
     let natural = units
