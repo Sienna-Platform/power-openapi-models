@@ -1923,8 +1923,10 @@ pub struct ThermalStandard {
     )]
     pub remote_regulated_bus: Option<Option<i64>>,
     ///Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
     pub active_power_setpoint: Option<f64>,
     ///Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
     pub reactive_power_setpoint: Option<f64>,
     ///Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .
     pub rating: f64,
@@ -2472,8 +2474,10 @@ pub struct ThermalMultiStart {
     )]
     pub remote_regulated_bus: Option<Option<i64>>,
     ///Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
     pub active_power_setpoint: Option<f64>,
     ///Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
     pub reactive_power_setpoint: Option<f64>,
     ///Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .
     pub rating: f64,
@@ -3103,6 +3107,7 @@ pub struct SynchronousCondenser {
     )]
     pub reactive_power_range_limits: Option<Option<MinMax>>,
     ///Reactive power injection held when `control_mode` is `FIXED`, where it must not be null. Under `VOLTAGE` and the reactive modes the delivered reactive power is an output. `null` when the input data gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
     pub reactive_power_setpoint: Option<f64>,
     ///Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .
     pub rating: f64,
@@ -3187,6 +3192,7 @@ pub struct SwitchedAdmittance {
     #[serde(rename = "Y_increase", skip_serializing_if = "Option::is_none")]
     pub y_increase: Option<Vec<ComplexNumber>>,
     ///As-set switched shunt admittance (PSS/E BINIT). In `FIXED` mode it is the locked value and must not be null; in the control modes it is the start position. `null` only when the source gives no as-set value; the start position is then `number_engaged` * `Y_increase`. The solved admittance is an output. Units: per admittance_units — NATURAL_UNITS: S, COMPONENT_MVAR: MVAr .
+    #[serde(deserialize_with = "Option::deserialize")]
     pub admittance_setting: Option<f64>,
     ///Regulated-voltage band (PSS/E VSWLO/VSWHI) at the regulated bus, per unit of its base voltage. `null` unless `control_mode` selects it. Units: pu.
     #[serde(
@@ -4014,8 +4020,10 @@ pub struct Source {
     )]
     pub remote_regulated_bus: Option<Option<i64>>,
     ///Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
     pub active_power_setpoint: Option<f64>,
     ///Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
     pub reactive_power_setpoint: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub active_power_limits: Option<MinMax>,
@@ -5331,14 +5339,17 @@ pub struct RenewableNonDispatch {
     ///ID of the bus that this component is connected to.
     pub bus: i64,
     ///Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
     pub active_power_setpoint: Option<f64>,
     ///Reactive power setpoint of the unit. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
     pub reactive_power_setpoint: Option<f64>,
     ///Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .
     pub rating: f64,
     pub prime_mover_type: PrimeMovers,
     ///Power factor setpoint of the unit, in [0, 1]. `null` when the source gives no setpoint. Units: 1.
     ///Constraint: minimum=0, maximum=1
+    #[serde(deserialize_with = "Option::deserialize")]
     pub power_factor_setpoint: Option<f64>,
     ///Base power of the unit for per unitization. Units: MVA.
     pub base_power: f64,
@@ -5475,8 +5486,10 @@ pub struct RenewableDispatch {
     )]
     pub remote_regulated_bus: Option<Option<i64>>,
     ///Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
     pub active_power_setpoint: Option<f64>,
     ///Reactive power setpoint of the unit. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
     pub reactive_power_setpoint: Option<f64>,
     ///Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .
     pub rating: f64,
@@ -5485,6 +5498,7 @@ pub struct RenewableDispatch {
     pub reactive_power_limits: Option<MinMax>,
     ///Power factor setpoint of the unit, in [0, 1]. `null` when the source gives no setpoint. Units: 1.
     ///Constraint: minimum=0, maximum=1
+    #[serde(deserialize_with = "Option::deserialize")]
     pub power_factor_setpoint: Option<f64>,
     ///Operating cost of generation. or MarketBidCost
     pub operation_cost: RenewableDispatchOperationCost,
@@ -6802,8 +6816,10 @@ pub struct LogicalGenerationUnit {
     ///ID of the bus that this component is connected to.
     pub bus: i64,
     ///Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
     pub active_power_setpoint: Option<f64>,
     ///Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
     pub reactive_power_setpoint: Option<f64>,
     ///Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .
     pub rating: f64,
@@ -9036,8 +9052,10 @@ pub struct HydroTurbine {
     )]
     pub remote_regulated_bus: Option<Option<i64>>,
     ///Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
     pub active_power_setpoint: Option<f64>,
     ///Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
     pub reactive_power_setpoint: Option<f64>,
     ///Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .
     pub rating: f64,
@@ -10280,8 +10298,10 @@ pub struct HydroPumpTurbine {
     )]
     pub remote_regulated_bus: Option<Option<i64>>,
     ///Active power dispatch setpoint of the turbine unit. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
     pub active_power_setpoint: Option<f64>,
     ///Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
     pub reactive_power_setpoint: Option<f64>,
     ///Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .
     pub rating: f64,
@@ -10951,8 +10971,10 @@ pub struct HydroDispatch {
     )]
     pub remote_regulated_bus: Option<Option<i64>>,
     ///Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
     pub active_power_setpoint: Option<f64>,
     ///Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
     pub reactive_power_setpoint: Option<f64>,
     ///Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .
     pub rating: f64,
@@ -12600,11 +12622,13 @@ pub struct EnergyReservoirStorage {
     ///Maximum AC side output power rating of the unit. Not to be confused with base_power. Units: per power_units — NATURAL_UNITS: MVA, COMPONENT_BASE: pu .
     pub rating: f64,
     ///Active power dispatch setpoint. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MW, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
     pub active_power_setpoint: Option<f64>,
     pub input_active_power_limits: MinMax,
     pub output_active_power_limits: MinMax,
     pub efficiency: InOut,
     ///Reactive power setpoint of the device. `null` when the source gives no setpoint. Units: per power_units — NATURAL_UNITS: MVAr, COMPONENT_BASE: pu .
+    #[serde(deserialize_with = "Option::deserialize")]
     pub reactive_power_setpoint: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reactive_power_limits: Option<MinMax>,

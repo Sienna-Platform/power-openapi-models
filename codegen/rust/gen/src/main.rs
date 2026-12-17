@@ -44,6 +44,7 @@ fn main() {
     derive_partial_eq(&mut file);
     deny_unknown_fields(&mut file);
     rfc3339_timestamps(&mut file, &schemas);
+    require_nullable(&mut file, &schemas);
     order_fields_like_schema(&mut file, &schemas);
     let idents = rust_idents(&file, &schemas);
     let out = Path::new(&args[3]);
@@ -339,6 +340,36 @@ fn derive_partial_eq(file: &mut syn::File) {
         }
         paths.push(syn::parse_quote!(PartialEq));
         *derive = syn::parse_quote!(#[derive(#paths)]);
+    }
+}
+
+/// DEFECT: openapi-to-rust maps a required, nullable property to a bare `Option<T>`,
+/// and serde decodes a missing `Option` field as `None`. A document that omits
+/// `ThermalStandard.active_power_setpoint` then reads in Rust and fails in Python and
+/// TypeScript. `deserialize_with = "Option::deserialize"` turns off serde's missing-`Option`
+/// rule, so the field must be present and may be `null`. Fails loudly when a
+/// required, nullable property has no `Option` field.
+fn require_nullable(file: &mut syn::File, schemas: &Schemas) {
+    for item in &mut file.items {
+        let Item::Struct(item_struct) = item else { continue };
+        let name = item_struct.ident.to_string();
+        let Some(schema) = schemas.get(&name) else { continue };
+        let Some(properties) = schema.get("properties").and_then(Value::as_object) else {
+            continue;
+        };
+        let Fields::Named(fields) = &mut item_struct.fields else { continue };
+        for field in &mut fields.named {
+            let ident = field.ident.as_ref().expect("named field").to_string();
+            let wire = serde_rename(&field.attrs).unwrap_or_else(|| ident.trim_start_matches("r#").to_string());
+            let Some(property) = properties.get(&wire) else { continue };
+            if !is_required(schema, &wire) || !is_nullable(property) {
+                continue;
+            }
+            if unwrap_option(&field.ty) == field.ty {
+                die(format!("{name}.{wire}: required, nullable property is not an Option"));
+            }
+            field.attrs.push(syn::parse_quote!(#[serde(deserialize_with = "Option::deserialize")]));
+        }
     }
 }
 

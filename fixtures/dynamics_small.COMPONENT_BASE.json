@@ -9,8 +9,6 @@
         "name": "bus1",
         "available": true,
         "bustype": "REF",
-        "angle": 0.0,
-        "magnitude": 1.0,
         "voltage_limits": {
           "max": 1.1,
           "min": 0.9
@@ -388,8 +386,8 @@
         "status": "ONLINE",
         "commitment_mode": "COMMITTED",
         "bus": 1,
-        "active_power": 0.4,
-        "reactive_power": 0.01,
+        "active_power_setpoint": 0.4,
+        "reactive_power_setpoint": 0.01,
         "rating": 0.5,
         "active_power_limits": {
           "max": 0.4,
@@ -439,8 +437,8 @@
         "status": "ONLINE",
         "commitment_mode": "COMMITTED",
         "bus": 1,
-        "active_power": 0.4,
-        "reactive_power": 0.01,
+        "active_power_setpoint": 0.4,
+        "reactive_power_setpoint": 0.01,
         "rating": 0.5,
         "active_power_limits": {
           "max": 0.4,
@@ -490,8 +488,8 @@
         "status": "ONLINE",
         "commitment_mode": "COMMITTED",
         "bus": 1,
-        "active_power": 0.4,
-        "reactive_power": 0.01,
+        "active_power_setpoint": 0.4,
+        "reactive_power_setpoint": 0.01,
         "rating": 0.5,
         "active_power_limits": {
           "max": 0.4,
@@ -541,8 +539,8 @@
         "status": "ONLINE",
         "commitment_mode": "COMMITTED",
         "bus": 1,
-        "active_power": 0.4,
-        "reactive_power": 0.01,
+        "active_power_setpoint": 0.4,
+        "reactive_power_setpoint": 0.01,
         "rating": 0.5,
         "active_power_limits": {
           "max": 0.4,
@@ -592,8 +590,8 @@
         "status": "ONLINE",
         "commitment_mode": "COMMITTED",
         "bus": 1,
-        "active_power": 0.4,
-        "reactive_power": 0.01,
+        "active_power_setpoint": 0.4,
+        "reactive_power_setpoint": 0.01,
         "rating": 0.5,
         "active_power_limits": {
           "max": 0.4,
@@ -643,8 +641,8 @@
         "status": "ONLINE",
         "commitment_mode": "COMMITTED",
         "bus": 1,
-        "active_power": 0.4,
-        "reactive_power": 0.01,
+        "active_power_setpoint": 0.4,
+        "reactive_power_setpoint": 0.01,
         "rating": 0.5,
         "active_power_limits": {
           "max": 0.4,
