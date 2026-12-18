@@ -10132,6 +10132,7 @@ pub static CONVERSION_FACTORS: &[(&str, &str, f64)] = &[
     ("FractionPerTime", "1/min", 1f64),
     ("Frequency", "Hz", 1f64),
     ("HeadRate", "m/s", 1f64),
+    ("HeatRate", "GJ/MWh", 0.9478171203133172f64),
     ("HeatRate", "MMBtu/MWh", 1f64),
     ("Impedance", "ohm", 1f64),
     ("Inductance", "H", 1f64),
@@ -10157,7 +10158,12 @@ pub static CONVERSION_FACTORS: &[(&str, &str, f64)] = &[
     ("Volume", "km3", 1000000000f64),
     ("Volume", "m3", 1f64),
     ("VolumeFlowRate", "L/h", 0.00000027777777777777776f64),
+    ("VolumeFlowRate", "km3/h", 277777.77777777775f64),
+    ("VolumeFlowRate", "m3/h", 0.0002777777777777778f64),
     ("VolumeFlowRate", "m3/s", 1f64),
+    ("VolumePerEnergy", "L/MWh", 0.001f64),
+    ("VolumePerEnergy", "km3/MWh", 1000000000f64),
+    ("VolumePerEnergy", "m3/MWh", 1f64),
 ];
 /// The unit of `type_name.field`, if the schema declares one.
 pub fn field_unit(type_name: &str, field: &str) -> Option<FieldUnit> {
