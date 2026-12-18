@@ -3,7 +3,7 @@
  * Do not edit manually.
  * PowerDynamicsOpenAPIModels
  * Power system dynamics models: DynamicInjection, DynamicGeneratorComponent, and DynamicInverterComponent
- * OpenAPI spec version: 0.6.0
+ * OpenAPI spec version: 0.6.1
  */
 import * as zod from "zod";
 
